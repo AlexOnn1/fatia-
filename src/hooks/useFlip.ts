@@ -19,6 +19,11 @@ export function useFlip<T extends HTMLElement>(order: string): RefObject<T> {
           [{ transform: `translateY(${before - el.offsetTop}px)` }, { transform: 'none' }],
           { duration: 520, easing: 'cubic-bezier(.2,.8,.2,1)' }
         )
+        // Quem subiu acende por um instante.
+        if (before > el.offsetTop) {
+          const accent = getComputedStyle(el).getPropertyValue('--queijo')
+          el.animate([{ backgroundColor: accent }, { backgroundColor: accent, offset: 0.4 }, {}], 1600)
+        }
       }
     }
     tops.current = next

@@ -66,8 +66,6 @@ describe('mesa', () => {
       roomCode: room.code,
       participantId,
       fatias: 7,
-      participantName: 'Alex',
-      participantEmoji: 'avatar_02',
     })
     clearParticipantSession()
     expect(getSavedParticipant()).toBeNull()

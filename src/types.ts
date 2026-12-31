@@ -1,3 +1,5 @@
+import type { GameEventKind } from './gameEvents'
+
 export interface AppState {
   valorRodizio: number
   fatias: number
@@ -21,6 +23,9 @@ export interface Participant {
   updatedAt: number
   /** Presença ao vivo. Ausente em salas antigas e no modo local. */
   online?: boolean
+  /** Rodadas seguidas sem pausa longa. */
+  streak?: number
+  streakAt?: number
 }
 
 export interface Room {
@@ -40,7 +45,12 @@ export interface RoomActivity {
   timestamp: number
   participantName: string
   participantEmoji: string
+  /** Narração em terceira pessoa, usada por versões antigas do app. */
   text: string
+  kind?: GameEventKind
+  participantId?: string
+  participant2Id?: string
+  value?: number
   participant2Name?: string
   participant2Emoji?: string
   type?: 'milestone' | 'overtake' | 'tie' | 'duo' | 'table' | 'join'

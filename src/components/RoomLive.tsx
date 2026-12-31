@@ -13,6 +13,10 @@ import { calcular, formatBRL, headlineBRL } from '../utils'
 import { triggerHaptic } from '../utils/haptics'
 import { roomUrl } from '../utils/links'
 import { useFlip } from '../hooks/useFlip'
+import { useNow } from '../hooks/useNow'
+import { findDuel } from '../duel'
+import { describeEvent, isOnStreak } from '../gameEvents'
+import { Announcer } from './Announcer'
 import { AvatarImg } from './AvatarImg'
 import { Counter } from './Counter'
 import { LiveReactions } from './LiveReactions'
@@ -29,10 +33,9 @@ interface RoomLiveProps {
   onLeaveRoom: () => void
 }
 
-function relativeTime(timestamp: number): string {
-  const sec = Math.floor((Date.now() - timestamp) / 1000)
-  if (sec < 15) return 'agora'
-  if (sec < 60) return `há ${sec} s`
+function relativeTime(timestamp: number, now: number): string {
+  const sec = Math.floor((now - timestamp) / 1000)
+  if (sec < 60) return 'agora'
   const min = Math.floor(sec / 60)
   return min < 60 ? `há ${min} min` : 'mais cedo'
 }
@@ -60,10 +63,20 @@ export function RoomLive({ room, currentParticipantId, onLeaveRoom }: RoomLivePr
   }
 
   const me = room.participants[currentParticipantId]
-  const ranking = useMemo(() => calculateRanking(room), [room])
-  const summary = useMemo(() => calculateTableSummary(room), [room])
   const serverFatias = me?.fatias ?? 0
   const myFatias = optimistic ?? serverFatias
+  // O placar já conta o toque que ainda está a caminho do servidor.
+  const live = useMemo(
+    () =>
+      me && myFatias !== me.fatias
+        ? { ...room, participants: { ...room.participants, [me.id]: { ...me, fatias: myFatias } } }
+        : room,
+    [room, me, myFatias]
+  )
+  const ranking = useMemo(() => calculateRanking(live), [live])
+  const summary = useMemo(() => calculateTableSummary(live), [live])
+  const duel = findDuel(ranking, currentParticipantId, formatUnits)
+  const now = useNow(20_000)
 
   if (optimistic !== null && serverFatias === optimistic) setOptimistic(null)
 
@@ -111,8 +124,6 @@ export function RoomLive({ room, currentParticipantId, onLeaveRoom }: RoomLivePr
         roomCode: room.code,
         participantId: currentParticipantId,
         fatias,
-        participantName: me.name,
-        participantEmoji: me.emoji,
         currentRoom: room,
       })
     } catch (err) {
@@ -144,8 +155,11 @@ export function RoomLive({ room, currentParticipantId, onLeaveRoom }: RoomLivePr
     copy(url, 'Link copiado')
   }
 
-  const latest = useMemo(
-    () => Object.values(room.activities ?? {}).sort((a, b) => b.timestamp - a.timestamp)[0],
+  const feed = useMemo(
+    () =>
+      Object.values(room.activities ?? {})
+        .sort((a, b) => b.timestamp - a.timestamp)
+        .slice(0, 4),
     [room.activities]
   )
 
@@ -177,37 +191,50 @@ export function RoomLive({ room, currentParticipantId, onLeaveRoom }: RoomLivePr
         </div>
       </header>
 
-      <section className={s.mine} aria-label="Seu prato">
-        <div className={s.status} aria-live="polite">
-          <p className={ui.title}>
-            {paid
-              ? won
-                ? `${headlineBRL(calc.lucro ?? 0)} de lucro`
-                : 'Empate exato'
-              : `Falta${left === 1 ? '' : 'm'} ${formatUnits(left)}`}
-          </p>
-          <p className={ui.lead}>
-            {paid
-              ? `Você está em ${myRank}º na mesa.`
-              : `Você está em ${myRank}º. ${estab.charAt(0).toUpperCase() + estab.slice(1)} ainda ganha ${formatBRL(Math.abs(calc.lucro ?? 0))}.`}
-          </p>
-        </div>
-        <Plate
-          goal={goal}
-          eaten={myFatias}
-          onEat={finished ? undefined : () => setFatias(myFatias + 1)}
-          className={s.plate}
-        />
-      </section>
+      <div className={s.turn}>
+        <section className={s.mine} aria-label="Seu prato">
+          <div className={s.status} aria-live="polite">
+            <p className={ui.title}>
+              {paid
+                ? won
+                  ? `${headlineBRL(calc.lucro ?? 0)} de lucro`
+                  : 'Empate exato'
+                : `Falta${left === 1 ? '' : 'm'} ${formatUnits(left)}`}
+            </p>
+            <p className={ui.lead}>
+              {paid
+                ? `Você está em ${myRank}º na mesa, e daqui pra frente é prejuízo d${estab}.`
+                : `${estab.charAt(0).toUpperCase() + estab.slice(1)} ainda ganha ${formatBRL(Math.abs(calc.lucro ?? 0))}.`}
+            </p>
+          </div>
+          {!finished &&
+            (duel ? (
+              <div className={s.duel} data-hot={duel.hot}>
+                <AvatarImg key={duel.rival.id} avatarId={duel.rival.emoji} alt="" />
+                <p>{duel.text}</p>
+              </div>
+            ) : (
+              <button type="button" className={s.duel} onClick={invite}>
+                <p>Falta alguém pra disputar com você. Convide a mesa.</p>
+              </button>
+            ))}
+          <Plate
+            goal={goal}
+            eaten={myFatias}
+            onEat={finished ? undefined : () => setFatias(myFatias + 1)}
+            className={s.plate}
+          />
+        </section>
 
-      <div className={s.counter}>
-        {finished ? (
-          <button type="button" className={ui.primary} onClick={() => setShowPodium(true)}>
-            Ver o pódio
-          </button>
-        ) : (
-          <Counter value={myFatias} onChange={setFatias} />
-        )}
+        <div className={s.counter}>
+          {finished ? (
+            <button type="button" className={ui.primary} onClick={() => setShowPodium(true)}>
+              Ver o pódio
+            </button>
+          ) : (
+            <Counter value={myFatias} onChange={setFatias} />
+          )}
+        </div>
       </div>
 
       <section className={`${ui.paper} ${s.board}`} aria-labelledby="placar">
@@ -226,9 +253,9 @@ export function RoomLive({ room, currentParticipantId, onLeaveRoom }: RoomLivePr
           style={{ '--goal': `${(goal / scale) * 100}%`, '--unit': `${100 / scale}cqw` } as React.CSSProperties}
         >
           {ranking.map(p => {
-            const fatias = p.id === currentParticipantId ? myFatias : p.fatias
+            const { fatias } = p
             const done = fatias >= goal
-            const lucro = calcular({ valorRodizio: room.valorRodizio, fatias }, room.precoFatiaReferencia).lucro ?? 0
+            const lucro = p.calculation.lucro ?? 0
             return (
               <li key={p.id} data-flip={p.id} className={s.row}>
                 <span className={s.rank}>{p.rank}</span>
@@ -236,6 +263,7 @@ export function RoomLive({ room, currentParticipantId, onLeaveRoom }: RoomLivePr
                 <span className={s.who}>
                   {p.name}
                   {p.id === currentParticipantId && <b>você</b>}
+                  {isOnStreak(p, now) && <em>{p.streak} seguidas</em>}
                   {p.online === false && p.id !== currentParticipantId && <small>saiu</small>}
                 </span>
                 <span className={s.count}>
@@ -274,15 +302,26 @@ export function RoomLive({ room, currentParticipantId, onLeaveRoom }: RoomLivePr
       </section>
 
       <div className={s.side}>
-        {latest && (
-          <div className={s.news} key={latest.id} aria-live="polite">
-            <AvatarImg avatarId={latest.participantEmoji} alt="" className={s.newsAvatar} />
-            <p>
-              <b>{latest.participantName}</b> {latest.text} <small>{relativeTime(latest.timestamp)}</small>
-            </p>
-          </div>
-        )}
         <LiveReactions roomCode={room.code} senderName={me?.name || 'Amigo'} isFinished={finished} />
+        {feed.length > 0 && (
+          <section className={s.feed} aria-labelledby="lances">
+            <h2 id="lances">Últimos lances</h2>
+            <ol>
+              {feed.map(item => {
+                const { title, detail } = describeEvent(item, brand, currentParticipantId)
+                return (
+                  <li key={item.id}>
+                    <AvatarImg avatarId={item.participantEmoji} alt="" />
+                    <p>
+                      <b>{/[.!?]$/.test(title) ? title : `${title}.`}</b> {detail}
+                    </p>
+                    <time>{relativeTime(item.timestamp, now)}</time>
+                  </li>
+                )
+              })}
+            </ol>
+          </section>
+        )}
         <div className={s.actions}>
           {me?.isHost && !finished && (
             <button type="button" className={ui.secondary} onClick={() => setDialog('finish')}>
@@ -295,6 +334,8 @@ export function RoomLive({ room, currentParticipantId, onLeaveRoom }: RoomLivePr
           </button>
         </div>
       </div>
+
+      {!finished && <Announcer room={room} viewerId={currentParticipantId} />}
 
       <div className={s.notice} role="status">
         {notice && <span>{notice}</span>}

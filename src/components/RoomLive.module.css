@@ -46,6 +46,9 @@
 .icon:focus-visible {
   outline-color: #fff;
 }
+.turn {
+  display: contents;
+}
 .mine {
   display: grid;
   gap: 0.75rem;
@@ -177,29 +180,88 @@
   display: grid;
   gap: 1rem;
 }
-.news {
+.duel {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.7rem 0.9rem;
-  border-radius: 18px 18px 18px 4px;
+  gap: 0.7rem;
+  min-height: 60px;
+  padding: 0.3rem 1rem 0.3rem 0.5rem;
+  border-radius: 16px;
+  background: var(--tinta);
+  font-size: 1.1rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: left;
+}
+.duel img {
+  flex: none;
+  width: 52px;
+  height: 52px;
+}
+.duel p:first-child {
+  padding-left: 0.5rem;
+}
+/* A uma mordida de mudar o placar, o rival chama atenção. */
+.duel[data-hot='true'] {
   background: var(--queijo);
   color: var(--tinta);
-  animation: speak 0.4s var(--mola);
-  transform-origin: left bottom;
 }
-@keyframes speak {
+.duel[data-hot='true'] img {
+  animation: taunt 0.5s ease-in-out 4 alternate;
+}
+@keyframes taunt {
   from {
-    transform: scale(0.8);
+    transform: rotate(-7deg);
+  }
+  to {
+    transform: rotate(7deg) scale(1.08);
+  }
+}
+.who em {
+  margin-left: 0.4rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 6px;
+  background: var(--mesa);
+  color: #fff;
+  font-size: 0.85rem;
+  font-style: normal;
+}
+.feed {
+  padding: 0.9rem 1rem 0.5rem;
+  border-radius: 18px;
+  background: rgb(30 0 0 / 0.42);
+}
+.feed h2 {
+  font: 400 1.35rem/1.1 var(--display);
+}
+.feed ol {
+  list-style: none;
+}
+.feed li {
+  display: grid;
+  grid-template-columns: 40px 1fr auto;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.45rem 0;
+}
+.feed li:first-child {
+  animation: drop 0.4s var(--saida);
+}
+@keyframes drop {
+  from {
+    transform: translateY(-14px);
     opacity: 0;
   }
 }
-.newsAvatar {
-  flex: none;
-  width: 48px;
-  height: 48px;
+.feed img {
+  width: 40px;
+  height: 40px;
 }
-.news small {
+.feed p {
+  line-height: 1.3;
+}
+.feed time {
+  font-size: 0.9rem;
   white-space: nowrap;
 }
 .actions {
@@ -231,9 +293,8 @@
   .room {
     grid-template:
       'head head' auto
-      'mine board' auto
-      'mine side' 1fr
-      'counter side' auto
+      'turn board' auto
+      'turn side' 1fr
       / minmax(0, 1fr) minmax(26rem, 1fr);
     align-items: start;
     gap: 1.1rem clamp(2rem, 5vw, 6rem);
@@ -245,19 +306,23 @@
   .name {
     font-size: 2rem;
   }
-  .mine {
-    grid-area: mine;
+  /* O contador fica sempre à mão, mesmo com a mesa cheia do outro lado. */
+  .turn {
+    position: sticky;
+    top: 1.25rem;
+    display: grid;
+    grid-area: turn;
+    gap: 1.1rem;
   }
   .status h1,
   .status p:first-child {
     font-size: clamp(3.25rem, 4.8vw, 5.5rem);
   }
   .plate {
-    width: min(100%, max(20rem, calc(100dvh - 34rem)));
+    width: min(100%, max(20rem, calc(100dvh - 32.5rem)));
   }
   .counter {
     display: grid;
-    grid-area: counter;
   }
   .board {
     grid-area: board;
