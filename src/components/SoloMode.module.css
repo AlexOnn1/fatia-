@@ -1,0 +1,146 @@
+.solo {
+  display: grid;
+  gap: 1rem;
+  max-width: 34rem;
+  margin: 0 auto;
+}
+.price {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  font-weight: 700;
+  font-size: 1.125rem;
+}
+.priceBox {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  padding: 0.35rem 0.9rem;
+  border-radius: 12px;
+  background: var(--papel);
+  color: var(--tinta);
+}
+.priceBox:focus-within {
+  outline: 3px solid var(--queijo);
+  outline-offset: 3px;
+}
+.priceBox input {
+  width: 6.2ch;
+  border: 0;
+  outline: 0;
+  background: none;
+  font: 1.75rem/1.35 var(--display);
+}
+.priceBox input::placeholder {
+  color: var(--tinta-2);
+}
+.title {
+  animation: turn 0.5s var(--saida);
+}
+@keyframes turn {
+  from {
+    transform: translateY(0.25em) rotate(-2deg);
+    opacity: 0;
+  }
+}
+.head {
+  display: grid;
+  gap: 0.4rem;
+}
+.plate {
+  display: grid;
+  gap: 0.9rem;
+  width: min(100%, 50dvh);
+  margin: 0 auto;
+}
+.counter {
+  display: contents;
+}
+.tab {
+  margin-top: 0.5rem;
+}
+.lines > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.55rem 0;
+  border-bottom: 2px dotted rgb(43 20 24 / 0.3);
+}
+.lines dd {
+  font-weight: 700;
+  white-space: nowrap;
+}
+.lines .total {
+  align-items: baseline;
+  border-bottom: 0;
+  font-weight: 700;
+  font-size: 1.15rem;
+}
+.total dd {
+  font: 400 2rem/1 var(--display);
+}
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--tinta-2);
+}
+.foot input {
+  width: 4.4rem;
+  min-height: 40px;
+  padding: 0 0.4rem;
+  border: 2px solid rgb(43 20 24 / 0.55);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--tinta);
+  font-weight: 700;
+  font-size: 1rem;
+}
+.foot button {
+  margin-left: auto;
+  color: var(--tinta);
+}
+
+@media (min-width: 960px) {
+  .solo {
+    grid-template:
+      'plate price' auto
+      'plate head' auto
+      'plate counter' auto
+      'plate tab' auto
+      / minmax(0, 1.25fr) minmax(24rem, 1fr);
+    align-content: center;
+    column-gap: clamp(2rem, 6vw, 8rem);
+    row-gap: 1.35rem;
+    max-width: 96rem;
+    min-height: calc(100dvh - 14rem);
+  }
+  .price {
+    grid-area: price;
+    justify-content: start;
+  }
+  .priceBox input {
+    font-size: 2.1rem;
+  }
+  .head {
+    grid-area: head;
+  }
+  .title {
+    font-size: clamp(3.5rem, 5.4vw, 6.25rem);
+  }
+  .plate {
+    grid-area: plate;
+    align-self: center;
+    width: min(100%, calc(100dvh - 16.5rem));
+  }
+  .counter {
+    display: block;
+    grid-area: counter;
+  }
+  .tab {
+    grid-area: tab;
+    margin: 0;
+  }
+}

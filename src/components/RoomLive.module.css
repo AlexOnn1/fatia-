@@ -1,0 +1,389 @@
+.room {
+  display: grid;
+  gap: 1.1rem;
+  max-width: 34rem;
+  margin: 0 auto;
+}
+.room > * {
+  min-width: 0;
+}
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+}
+.name {
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.invite {
+  display: flex;
+  gap: 0.4rem;
+}
+.code,
+.icon {
+  min-height: 48px;
+  border-radius: 12px;
+  background: var(--papel);
+  color: var(--tinta);
+}
+.code {
+  padding: 0 0.9rem;
+  font: 1.5rem/1 var(--display);
+  letter-spacing: 0.08em;
+}
+.icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  font-size: 1.15rem;
+}
+.code:focus-visible,
+.icon:focus-visible {
+  outline-color: #fff;
+}
+.turn {
+  display: contents;
+}
+.mine {
+  display: grid;
+  gap: 0.75rem;
+}
+.status {
+  display: grid;
+  gap: 0.35rem;
+}
+.plate {
+  width: min(88%, 42dvh);
+  margin: 0 auto;
+}
+.counter {
+  display: contents;
+}
+.boardHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.5rem;
+}
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--tinta-2);
+  white-space: nowrap;
+}
+.legend span {
+  height: 1.1em;
+  border-left: 3px dotted var(--tinta);
+}
+.list {
+  position: relative;
+  list-style: none;
+}
+.row {
+  display: grid;
+  grid-template: 'rank avatar who count' auto 'rank avatar track money' auto / var(--rank, 1.3rem) 52px 1fr auto;
+  align-items: center;
+  gap: 0 0.6rem;
+  padding: 0.35rem 0;
+  background: var(--papel);
+}
+.rank {
+  grid-area: rank;
+  font: 1.4rem/1 var(--display);
+  text-align: center;
+}
+.avatar {
+  grid-area: avatar;
+  width: 52px;
+  height: 52px;
+}
+.who {
+  grid-area: who;
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.who b {
+  margin-left: 0.4rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 6px;
+  background: var(--queijo);
+  font-size: 0.85rem;
+}
+.count {
+  grid-area: count;
+  font: 1.7rem/1 var(--display);
+  text-align: right;
+}
+.track {
+  grid-area: track;
+  container-type: inline-size;
+  position: relative;
+  height: 20px;
+  border-radius: 4px;
+  background: var(--papel-2);
+  overflow: hidden;
+}
+.bar {
+  position: absolute;
+  inset: 0;
+  background: var(--tomate);
+  transform-origin: left;
+  transition: transform 0.45s var(--saida);
+}
+.barPaid {
+  background: var(--pago);
+}
+/* Um corte por unidade e a linha pontilhada onde o rodízio se paga. */
+.track::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0 calc(var(--unit) - 2px),
+    var(--papel) calc(var(--unit) - 2px) var(--unit)
+  );
+}
+.track::after {
+  content: '';
+  position: absolute;
+  left: var(--goal);
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  border-left: 3px dotted var(--tinta);
+  transform: translateX(-2px);
+}
+.money {
+  grid-area: money;
+  min-width: 5.2rem;
+  font-weight: 700;
+  font-size: 0.95rem;
+  text-align: right;
+}
+.sum {
+  margin-top: 0.7rem;
+  padding-top: 0.8rem;
+  border-top: 2px dotted rgb(43 20 24 / 0.3);
+}
+.side {
+  display: grid;
+  gap: 1rem;
+}
+.duel {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 60px;
+  padding: 0.3rem 1rem 0.3rem 0.5rem;
+  border-radius: 16px;
+  background: var(--tinta);
+  font-size: 1.1rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: left;
+}
+.duel img {
+  flex: none;
+  width: 52px;
+  height: 52px;
+}
+.duel p:first-child {
+  padding-left: 0.5rem;
+}
+/* A uma mordida de mudar o placar, o rival chama atenção. */
+.duel[data-hot='true'] {
+  background: var(--queijo);
+  color: var(--tinta);
+}
+.duel[data-hot='true'] img {
+  animation: taunt 0.5s ease-in-out 4 alternate;
+}
+@keyframes taunt {
+  from {
+    transform: rotate(-7deg);
+  }
+  to {
+    transform: rotate(7deg) scale(1.08);
+  }
+}
+.who em {
+  margin-left: 0.4rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 6px;
+  background: var(--mesa);
+  color: #fff;
+  font-size: 0.85rem;
+  font-style: normal;
+}
+.feed {
+  padding: 0.9rem 1rem 0.5rem;
+  border-radius: 18px;
+  background: rgb(30 0 0 / 0.42);
+}
+.feed h2 {
+  font: 400 1.35rem/1.1 var(--display);
+}
+.feed ol {
+  list-style: none;
+}
+.feed li {
+  display: grid;
+  grid-template-columns: 40px 1fr auto;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.45rem 0;
+}
+.feed li:first-child {
+  animation: drop 0.4s var(--saida);
+}
+@keyframes drop {
+  from {
+    transform: translateY(-14px);
+    opacity: 0;
+  }
+}
+.feed img {
+  width: 40px;
+  height: 40px;
+}
+.feed p {
+  line-height: 1.3;
+}
+.feed time {
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+.actions {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  text-align: center;
+}
+.actions > button:first-child:not(:last-child) {
+  width: 100%;
+}
+.notice {
+  position: fixed;
+  inset: auto 0 6.5rem;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.notice span {
+  padding: 0.7rem 1.1rem;
+  border-radius: 12px;
+  background: var(--papel);
+  color: var(--tinta);
+  font-weight: 700;
+}
+
+@media (min-width: 960px) {
+  .room {
+    grid-template:
+      'head head' auto
+      'turn board' auto
+      'turn side' 1fr
+      / minmax(0, 1fr) minmax(26rem, 1fr);
+    align-items: start;
+    gap: 1.1rem clamp(2rem, 5vw, 6rem);
+    max-width: 96rem;
+  }
+  .head {
+    grid-area: head;
+  }
+  .name {
+    font-size: 2rem;
+  }
+  /* O contador fica sempre à mão, mesmo com a mesa cheia do outro lado. */
+  .turn {
+    position: sticky;
+    top: 1.25rem;
+    display: grid;
+    grid-area: turn;
+    gap: 1.1rem;
+  }
+  .status h1,
+  .status p:first-child {
+    font-size: clamp(3.25rem, 4.8vw, 5.5rem);
+  }
+  .plate {
+    width: min(100%, max(20rem, calc(100dvh - 35.5rem)));
+  }
+  .counter {
+    display: grid;
+  }
+  .board {
+    grid-area: board;
+    padding: 1.6rem 1.6rem 2.2rem;
+  }
+  .side {
+    grid-area: side;
+  }
+  .row {
+    padding: 0.55rem 0;
+    grid-template-columns: var(--rank, 1.6rem) 64px 1fr auto;
+  }
+  .avatar {
+    width: 64px;
+    height: 64px;
+  }
+  .track {
+    height: 26px;
+  }
+  .who {
+    font-size: 1.15rem;
+  }
+  .count {
+    font-size: 2.1rem;
+  }
+}
+.who small {
+  margin-left: 0.4rem;
+  color: var(--tinta-2);
+  font-weight: 500;
+}
+@media (max-width: 360px) {
+  .row {
+    grid-template-columns: 1.1rem 40px 1fr auto;
+    column-gap: 0.4rem;
+  }
+  .avatar {
+    width: 40px;
+    height: 40px;
+  }
+  .who b {
+    margin-left: 0.2rem;
+    padding: 0 0.25rem;
+  }
+}
+
+/* Mesa cheia: linhas mais baixas para caber mais gente, sem esconder ninguém. */
+.list[data-crowd='true'] {
+  --rank: 2.1rem;
+}
+.list[data-crowd='true'] .row {
+  grid-template-columns: var(--rank) 40px 1fr auto;
+  padding: 0.2rem 0;
+}
+.list[data-crowd='true'] .avatar {
+  width: 40px;
+  height: 40px;
+}
+.list[data-crowd='true'] .track {
+  height: 14px;
+}
+.list[data-crowd='true'] .count {
+  font-size: 1.4rem;
+}

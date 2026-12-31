@@ -4,15 +4,11 @@ export function isWakeLockSupported(): boolean {
   return typeof window !== 'undefined' && typeof navigator !== 'undefined' && 'wakeLock' in navigator
 }
 
-export function useWakeLock(defaultActive = false) {
+export function useWakeLock() {
   const [isActive, setIsActive] = useState(false)
-  const [isSupported, setIsSupported] = useState(false)
+  const [isSupported] = useState(isWakeLockSupported)
   const sentinelRef = useRef<WakeLockSentinel | null>(null)
-  const shouldBeActiveRef = useRef(defaultActive)
-
-  useEffect(() => {
-    setIsSupported(isWakeLockSupported())
-  }, [])
+  const shouldBeActiveRef = useRef(false)
 
   const requestLock = useCallback(async () => {
     if (!isWakeLockSupported()) return false
@@ -71,17 +67,12 @@ export function useWakeLock(defaultActive = false) {
     }
   }, [requestLock])
 
-  // Ativação inicial se defaultActive for true
-  useEffect(() => {
-    if (defaultActive) {
-      requestLock()
-    }
-    return () => {
-      if (sentinelRef.current) {
-        sentinelRef.current.release().catch(() => {})
-      }
-    }
-  }, [defaultActive, requestLock])
+  useEffect(
+    () => () => {
+      sentinelRef.current?.release().catch(() => {})
+    },
+    []
+  )
 
   return {
     isSupported,

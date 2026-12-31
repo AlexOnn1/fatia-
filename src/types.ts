@@ -1,3 +1,5 @@
+import type { GameEventKind } from './gameEvents'
+
 export interface AppState {
   valorRodizio: number
   fatias: number
@@ -19,6 +21,11 @@ export interface Participant {
   isHost: boolean
   joinedAt: number
   updatedAt: number
+  /** Presença ao vivo. Ausente em salas antigas e no modo local. */
+  online?: boolean
+  /** Rodadas seguidas sem pausa longa. */
+  streak?: number
+  streakAt?: number
 }
 
 export interface Room {
@@ -38,7 +45,12 @@ export interface RoomActivity {
   timestamp: number
   participantName: string
   participantEmoji: string
+  /** Narração em terceira pessoa, usada por versões antigas do app. */
   text: string
+  kind?: GameEventKind
+  participantId?: string
+  participant2Id?: string
+  value?: number
   participant2Name?: string
   participant2Emoji?: string
   type?: 'milestone' | 'overtake' | 'tie' | 'duo' | 'table' | 'join'
@@ -89,6 +101,8 @@ export interface ItemConfig {
   defaultReferencePrice: number
   referenceNote: string
   defaultRodizioPrice: number
+  /** A porção que vem no prato: uma pizza tem 8 fatias. */
+  whole: { singular: string; plural: string; gender: 'a' | 'o'; size: number }
 }
 
 export interface SocialLink {

@@ -1,0 +1,60 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  overflow: hidden;
+  pointer-events: none;
+}
+.item {
+  position: absolute;
+  bottom: 12%;
+  display: grid;
+  justify-items: center;
+  font-size: 3rem;
+  animation: rise 2.6s var(--saida) forwards;
+}
+.sender {
+  padding: 0.1rem 0.55rem;
+  border-radius: 8px;
+  background: var(--tinta);
+  color: #fff;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+@keyframes rise {
+  from {
+    transform: translateY(0) scale(0.4);
+    opacity: 0;
+  }
+  12% {
+    transform: translateY(-6vh) scale(calc(var(--scale) * 1.15));
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(-62vh) scale(var(--scale));
+    opacity: 0;
+  }
+}
+.dock {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0.4rem;
+}
+.dock button {
+  min-height: 52px;
+  border-radius: 14px;
+  background: rgb(30 0 0 / 0.3);
+  font-size: 1.6rem;
+  transition: transform 0.14s var(--saida);
+}
+.dock button:active {
+  transform: scale(0.86);
+}
+@media (hover: hover) {
+  .dock button:hover {
+    background: rgb(30 0 0 / 0.45);
+  }
+}

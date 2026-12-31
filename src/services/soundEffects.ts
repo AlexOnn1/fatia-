@@ -496,3 +496,12 @@ export function playCrunchSound() {
     // ignore
   }
 }
+
+/** Som curto dos anúncios durante o jogo: subindo quando é bom, descendo quando você foi passado. */
+export function playEventSound(tone: 'pago' | 'alerta' | 'festa') {
+  const ctx = getAudioContext()
+  if (!ctx || muted) return
+  const now = ctx.currentTime
+  const notes = { festa: [523.25, 659.25, 783.99], pago: [523.25, 783.99, 1046.5], alerta: [392, 311.13] }[tone]
+  notes.forEach((note, i) => playNote(note, now + i * 0.1, 0.26, 'triangle', 0.16))
+}

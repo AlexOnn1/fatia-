@@ -22,12 +22,12 @@ Quando você aborda o dono ou gerente de um restaurante, você **não está vend
 ## ⚡ 2. Como Adaptar o Projeto para um Novo Cliente em 5 Minutos
 
 Toda a personalização de marca, cores, produtos e regras de negócio está centralizada em um único arquivo:
-👉 [`src/config/tenantConfig.ts`](file:///c:/Users/Usuario/Documents/Projetos/Fatia$/fatia-/src/config/tenantConfig.ts)
+👉 [`src/config/tenantConfig.ts`](../src/config/tenantConfig.ts)
 
 ### Passo a Passo:
 
 ### 1️⃣ Crie ou Edite a Configuração do Cliente
-Abra o arquivo [`src/config/tenantConfig.ts`](file:///c:/Users/Usuario/Documents/Projetos/Fatia$/fatia-/src/config/tenantConfig.ts) e adicione o objeto da empresa:
+Abra o arquivo [`src/config/tenantConfig.ts`](../src/config/tenantConfig.ts) e adicione o objeto da empresa:
 
 ```typescript
 export const minhaPizzaria: TenantConfig = {
@@ -44,10 +44,10 @@ export const minhaPizzaria: TenantConfig = {
   // Cores da marca (o sistema injeta essas cores no CSS automaticamente!)
   theme: {
     primary: '#B71C1C',      // Cor primária do restaurante
-    primaryDark: '#7F0000',  // Tom escuro da primária
-    secondary: '#E65100',    // Cor de destaque/secundária
-    accent: '#FFD54F',       // Dourado/amarelo de troféus
-    bg: '#FAF3E0',           // Fundo da aplicação
+    primaryDark: '#7F0000',  // Cor da mesa (precisa de contraste com branco)
+    secondary: '#E65100',    // Cor de apoio
+    accent: '#FFD54F',       // Botões principais e pódio
+    bg: '#FAF3E0',           // Cor do prato
     surface: '#FFFFFF',      // Fundo dos cards
     surfaceAlt: '#F5EBE1',   // Variação de card
     dark: '#212121',         // Cor de textos principais
@@ -63,6 +63,7 @@ export const minhaPizzaria: TenantConfig = {
     defaultReferencePrice: 9.50, // Preço médio da fatia avulsa no cardápio
     referenceNote: 'Ref.: fatia avulsa a R$ 9,50 no cardápio tradicional',
     defaultRodizioPrice: 79.90,  // Preço padrão do rodízio por pessoa
+    whole: { singular: 'pizza', plural: 'pizzas', gender: 'a', size: 8 }, // A porção que vem no prato e se repõe
   },
 
   // Rodapé e Redes Sociais do Restaurante

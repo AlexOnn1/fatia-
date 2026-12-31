@@ -1,5 +1,5 @@
-import { useEffect, useState, useRef } from 'react'
-import confetti from 'canvas-confetti'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import createConfetti from 'canvas-confetti'
 import { toBlob } from 'html-to-image'
 import type { Room, RankedParticipant, TableSummary, PodiumAward } from '../types'
 import {
@@ -9,6 +9,7 @@ import {
 } from '../services/roomService'
 import { formatBRL } from '../utils'
 import { AvatarImg } from './AvatarImg'
+import { PodiumStage } from './PodiumStage'
 import { ShareCards } from './ShareCards'
 import { useBrand } from '../context/BrandContext'
 import {
@@ -20,14 +21,14 @@ import {
   isSoundMuted,
   toggleSound,
 } from '../services/soundEffects'
-import s from '../App.module.css'
+import ui from './ui.module.css'
+import s from './PodiumModal.module.css'
 
 interface PodiumModalProps {
   room: Room
   ranking: RankedParticipant[]
   summary: TableSummary
   isHost: boolean
-  isLocked?: boolean
   onClose: () => void
   onLeaveRoom: () => void
 }
@@ -37,14 +38,17 @@ export function PodiumModal({
   ranking,
   summary,
   isHost,
-  isLocked = false,
   onClose,
   onLeaveRoom,
 }: PodiumModalProps) {
-  const { brand, formatUnits } = useBrand()
+  const { brand, estab, formatUnits } = useBrand()
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const confettiRef = useRef<ReturnType<typeof createConfetti.create> | null>(null)
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  const calm = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, [])
   const [generatingImages, setGeneratingImages] = useState(false)
   const [statusFeedback, setStatusFeedback] = useState<string | null>(null)
-  const awards: PodiumAward[] = calculateAwards(room, brand)
+  const awards: PodiumAward[] = useMemo(() => calculateAwards(room, brand), [room, brand])
 
   // Estados para animação de revelação estilo Kahoot
   // 0: Suspense inicial
@@ -53,19 +57,13 @@ export function PodiumModal({
   // 3: Suspense para o 1º lugar
   // 4: Revela 1º lugar (coroa + explosão)
   // 5: Revelação concluída (mostra prêmios, balanço e botões)
-  const [revealStep, setRevealStep] = useState<number>(0)
-  const [isRevealing, setIsRevealing] = useState<boolean>(true)
+  const [revealStep, setRevealStep] = useState<number>(calm ? 5 : 0)
+  const [isRevealing, setIsRevealing] = useState<boolean>(!calm)
   const [soundMuted, setSoundMuted] = useState<boolean>(isSoundMuted())
-  const [isRumbling, setIsRumbling] = useState<boolean>(false)
 
   const top1 = ranking[0]
   const top2 = ranking[1]
   const top3 = ranking[2]
-
-  const triggerRumble = () => {
-    setIsRumbling(true)
-    setTimeout(() => setIsRumbling(false), 360)
-  }
 
   const handleToggleSound = () => {
     const newMuted = toggleSound()
@@ -82,8 +80,19 @@ export function PodiumModal({
     setIsRevealing(true)
   }
 
+  useEffect(() => {
+    const dialog = dialogRef.current
+    dialog?.showModal()
+    return () => dialog?.close()
+  }, [])
+
   // Disparo de confetes temáticos de cada etapa
   const fireConfetti = (type: 'bronze' | 'silver' | 'gold') => {
+    // O <dialog> fica acima de tudo, então o confete precisa do próprio canvas aqui dentro.
+    const canvas = canvasRef.current
+    if (!canvas) return
+    confettiRef.current ??= createConfetti.create(canvas, { resize: true, disableForReducedMotion: true })
+    const confetti = confettiRef.current
     try {
       if (type === 'bronze') {
         confetti({
@@ -112,10 +121,10 @@ export function PodiumModal({
 
         // Tenta soltar emojis voadores se OffscreenCanvas estiver disponível
         try {
-          if (typeof confetti.shapeFromText === 'function') {
-            const pizzaShape = confetti.shapeFromText({ text: '🍕', scalar: 2 })
-            const crownShape = confetti.shapeFromText({ text: '👑', scalar: 2 })
-            const starShape = confetti.shapeFromText({ text: '⭐', scalar: 2 })
+          if (typeof createConfetti.shapeFromText === 'function') {
+            const pizzaShape = createConfetti.shapeFromText({ text: brand.item.emoji, scalar: 2 })
+            const crownShape = createConfetti.shapeFromText({ text: '👑', scalar: 2 })
+            const starShape = createConfetti.shapeFromText({ text: '⭐', scalar: 2 })
             confetti({
               shapes: [pizzaShape, crownShape, starShape],
               particleCount: 25,
@@ -155,12 +164,6 @@ export function PodiumModal({
   useEffect(() => {
     if (!isRevealing) return
 
-    if (!ranking || ranking.length === 0) {
-      setRevealStep(5)
-      setIsRevealing(false)
-      return
-    }
-
     const timers: ReturnType<typeof setTimeout>[] = []
     const has3 = ranking.length >= 3 && !!top3
     const has2 = ranking.length >= 2 && !!top2
@@ -175,7 +178,6 @@ export function PodiumModal({
           setRevealStep(1)
           playBronzeReveal()
           triggerHaptic([60, 40])
-          triggerRumble()
           fireConfetti('bronze')
         }, currentTime)
       )
@@ -189,7 +191,6 @@ export function PodiumModal({
           setRevealStep(2)
           playSilverReveal()
           triggerHaptic([80, 50, 80])
-          triggerRumble()
           fireConfetti('silver')
         }, currentTime)
       )
@@ -217,7 +218,6 @@ export function PodiumModal({
           setRevealStep(4)
           playChampionReveal()
           triggerHaptic([120, 60, 120, 60, 250, 100, 300])
-          triggerRumble()
           fireConfetti('gold')
         }, currentTime)
       )
@@ -235,15 +235,12 @@ export function PodiumModal({
     return () => {
       timers.forEach(clearTimeout)
     }
-  }, [isRevealing, ranking.length, top1, top2, top3])
+    // A sequência depende só de quantas pessoas há; mudanças na sala não podem reiniciá-la.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isRevealing, ranking.length])
 
-  const cardsRef = useRef<{
-    podiumRef: HTMLDivElement | null
-    rankingRef: HTMLDivElement | null
-  }>({
-    podiumRef: null,
-    rankingRef: null,
-  })
+  const podiumRef = useRef<HTMLDivElement>(null)
+  const rankingRef = useRef<HTMLDivElement>(null)
 
   const [cachedImages, setCachedImages] = useState<{
     podiumBlob: Blob
@@ -254,9 +251,10 @@ export function PodiumModal({
   } | null>(null)
 
   // Função auxiliar para gerar blobs e arquivos de imagem em alta definição
-  const generateImagesAsync = async () => {
-    const { podiumRef, rankingRef } = cardsRef.current
-    if (!podiumRef || !rankingRef) return null
+  const generateImagesAsync = useCallback(async () => {
+    const podium = podiumRef.current
+    const list = rankingRef.current
+    if (!podium || !list) return null
 
     try {
       await document.fonts?.ready
@@ -264,8 +262,8 @@ export function PodiumModal({
       // ignore
     }
 
-    const podiumBlob = await toBlob(podiumRef, { quality: 0.95, pixelRatio: 2 })
-    const rankingBlob = await toBlob(rankingRef, { quality: 0.95, pixelRatio: 2 })
+    const podiumBlob = await toBlob(podium, { quality: 0.95, pixelRatio: 2 })
+    const rankingBlob = await toBlob(list, { quality: 0.95, pixelRatio: 2 })
     if (!podiumBlob || !rankingBlob) return null
 
     const cleanTitle = (room.name || room.code).replace(/[^a-zA-Z0-9]/g, '_').toLowerCase()
@@ -277,10 +275,11 @@ export function PodiumModal({
     })
 
     return { podiumBlob, rankingBlob, podiumFile, rankingFile, cleanTitle }
-  }
+  }, [room.name, room.code, brand.slug])
 
-  // Pré-renderizar imagens em segundo plano logo na abertura do pódio
+  // Prepara as imagens uma vez, depois da revelação, para o compartilhamento não perder o toque.
   useEffect(() => {
+    if (revealStep !== 5) return
     let active = true
     const timer = setTimeout(async () => {
       try {
@@ -297,7 +296,7 @@ export function PodiumModal({
       active = false
       clearTimeout(timer)
     }
-  }, [room.name, room.code, ranking, summary, awards])
+  }, [revealStep, ranking, generateImagesAsync])
 
   // Função para salvar blob na pasta Downloads do dispositivo
   const saveBlobToDownloads = (blob: Blob, filename: string) => {
@@ -337,7 +336,7 @@ export function PodiumModal({
   const handleShareWhatsAppTextOnly = () => {
     const text = generateWhatsAppShareText(room, ranking, summary, brand)
     navigator.clipboard?.writeText(text)
-    setStatusFeedback('Texto copiado! Abrindo WhatsApp...')
+    setStatusFeedback('Texto copiado. Abrindo o WhatsApp…')
 
     setTimeout(() => {
       openWhatsAppUrl(text)
@@ -347,7 +346,7 @@ export function PodiumModal({
   // Compartilhar com imagens (Salva em Downloads e engatilha no WhatsApp)
   const handleShareWithImages = async () => {
     setGeneratingImages(true)
-    setStatusFeedback(`Salvando 2 imagens e abrindo WhatsApp... ${brand.item.emoji}`)
+    setStatusFeedback('Preparando as imagens…')
 
     try {
       let images = cachedImages
@@ -371,7 +370,7 @@ export function PodiumModal({
         try {
           // 1. Aciona o Web Share imediatamente no clique do usuário (para não expirar o gesto)
           const sharePromise = navigator.share({
-            title: `Resultado do Rodízio - ${room.name} 🍕`,
+            title: `Resultado do rodízio: ${room.name}`,
             text,
             files: [podiumFile, rankingFile],
           })
@@ -382,11 +381,11 @@ export function PodiumModal({
           }, 250)
 
           await sharePromise
-          setStatusFeedback('✅ 2 Imagens salvas em Downloads e enviadas para o WhatsApp!')
+          setStatusFeedback('Imagens compartilhadas e salvas em Downloads.')
           return
         } catch (shareErr) {
           if (shareErr instanceof Error && shareErr.name === 'AbortError') {
-            setStatusFeedback('📸 Imagens salvas na sua pasta de Downloads!')
+            setStatusFeedback('Imagens salvas em Downloads.')
             return
           }
           console.warn('Web Share falhou ou foi cancelado:', shareErr)
@@ -399,7 +398,7 @@ export function PodiumModal({
 
       // 2. Copia o resumo em texto para a área de transferência
       navigator.clipboard?.writeText(text)
-      setStatusFeedback('📸 2 Imagens salvas em Downloads! Abrindo WhatsApp...')
+      setStatusFeedback('Imagens salvas em Downloads. Anexe na conversa que vai abrir.')
 
       // 3. Abre o WhatsApp com o texto pronto
       setTimeout(() => {
@@ -407,7 +406,7 @@ export function PodiumModal({
       }, 700)
     } catch (err) {
       console.error('Erro ao compartilhar imagens:', err)
-      setStatusFeedback('Não foi possível gerar imagens. Abrindo WhatsApp com texto...')
+      setStatusFeedback('As imagens falharam. Abrindo o WhatsApp só com o texto…')
       handleShareWhatsAppTextOnly()
     } finally {
       setGeneratingImages(false)
@@ -418,7 +417,7 @@ export function PodiumModal({
   // Baixar diretamente as duas imagens avulsas
   const handleDownloadImages = async () => {
     setGeneratingImages(true)
-    setStatusFeedback('Baixando as 2 imagens em PNG para Downloads...')
+    setStatusFeedback('Preparando as imagens…')
 
     try {
       let images = cachedImages
@@ -428,11 +427,11 @@ export function PodiumModal({
 
       if (images) {
         triggerDownloadBoth(images.podiumBlob, images.rankingBlob, images.cleanTitle)
-        setStatusFeedback('✅ Imagem do Pódio e do Ranking salvas na pasta Downloads!')
+        setStatusFeedback('Pódio e placar salvos em Downloads.')
       }
     } catch (err) {
       console.error(err)
-      setStatusFeedback('Erro ao baixar imagens.')
+      setStatusFeedback('Não deu para gerar as imagens. Tente de novo.')
     } finally {
       setGeneratingImages(false)
       setTimeout(() => setStatusFeedback(null), 3500)
@@ -444,392 +443,127 @@ export function PodiumModal({
     onClose()
   }
 
-  const getBannerContent = () => {
-    if (revealStep === 0) {
-      return {
-        text: '🥁 E os grandes devoradores da mesa são...',
-        isGold: false,
-      }
-    }
-    if (revealStep === 1) {
-      return {
-        text: `🥉 3º Lugar: ${top3?.name || ''} subiu ao pódio!`,
-        isGold: false,
-      }
-    }
-    if (revealStep === 2) {
-      return {
-        text: `🥈 2º Lugar: ${top2?.name || ''} garantiu a prata!`,
-        isGold: false,
-      }
-    }
-    if (revealStep === 3) {
-      return {
-        text: '🥁 RUFEM OS TAMBORES... QUEM É O GRANDE CAMPEÃO?! 🥁',
-        isGold: true,
-        isDrum: true,
-      }
-    }
-    if (revealStep === 4) {
-      return {
-        text: `🏆 1º LUGAR: ${top1?.name || ''} É O MAIOR DEVORADOR! 🏆`,
-        isGold: true,
-        isDrum: false,
-      }
-    }
-    return null
-  }
-
-  const banner = getBannerContent()
-
-  // Posição horizontal do holofote de acordo com a etapa ativa
-  const getSpotlightStyle = () => {
-    if (revealStep === 1) return { left: '80%', opacity: 1 }
-    if (revealStep === 2) return { left: '20%', opacity: 1 }
-    if (revealStep === 3) return { left: '50%', opacity: 1, width: '180px' }
-    if (revealStep === 4) return { left: '50%', opacity: 1, width: '220px' }
-    return { left: '50%', opacity: 0 }
-  }
+  const line = [
+    'Hora de contar as caixas',
+    `3º lugar: ${top3?.name ?? ''}`,
+    `2º lugar: ${top2?.name ?? ''}`,
+    'E quem comeu mais foi…',
+    `${top1?.name ?? ''} levou a mesa!`,
+    `${top1?.name ?? ''} levou a mesa!`,
+  ][revealStep]
 
   return (
-    <div className={s.modalBackdrop}>
-      <div className={s.podiumModal}>
-        {!isLocked && (
-          <button className={s.modalCloseBtn} onClick={onClose} aria-label="Fechar">
-            ✕
-          </button>
-        )}
+    <dialog
+      ref={dialogRef}
+      className={s.podium}
+      aria-labelledby="podio-titulo"
+      onCancel={e => {
+        e.preventDefault()
+        onClose()
+      }}
+    >
+      <canvas ref={canvasRef} className={s.confetti} aria-hidden="true" />
+      <div className={s.bar}>
+        <p>{room.name}</p>
+        <button type="button" className={ui.ghost} onClick={handleToggleSound}>
+          {soundMuted ? 'Ligar som' : 'Desligar som'}
+        </button>
+        <button type="button" className={ui.ghost} onClick={isRevealing ? skipAnimation : replayAnimation}>
+          {isRevealing ? 'Pular' : 'Rever'}
+        </button>
+        <button type="button" className={ui.close} onClick={onClose} aria-label="Fechar o pódio">
+          ×
+        </button>
+      </div>
 
-        <div className={s.podiumHeader}>
-          <span className={s.podiumTrophyIcon}>🏆</span>
-          <h2 className={s.podiumTitle}>Fim de Jogo no Rodízio!</h2>
-          <p className={s.podiumSubtitle}>{room.name}</p>
-          {isLocked && (
-            <div className={s.podiumLockedNotice}>
-              🔒 <strong>Rodízio Finalizado!</strong>
-              <span>Resultado oficial travado pelo criador da sala.</span>
-            </div>
-          )}
+      <div className={s.scene} data-done={revealStep === 5}>
+        <h2 id="podio-titulo" className={ui.title} aria-live="polite">
+          {line}
+        </h2>
+        <PodiumStage ranking={ranking} step={revealStep} />
+      </div>
 
-          {/* Banner dinâmico estilo Kahoot */}
-          {banner && (
-            <div
-              className={`${s.kahootBanner} ${
-                banner.isDrum
-                  ? s.kahootBannerDrum
-                  : banner.isGold
-                  ? s.kahootBannerGold
-                  : ''
-              }`}
-            >
-              <span>{banner.text}</span>
-            </div>
-          )}
-
-          {/* Barra de Controles (Som, Pular e Rever) */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '8px',
-              marginTop: '4px',
-              flexWrap: 'wrap',
-            }}
-          >
+      {revealStep === 5 && (
+        <div className={s.after}>
+          <div className={s.share}>
+            <p className={s.verdict}>
+              {formatUnits(summary.totalFatias)} na mesa.{' '}
+              {summary.lucroMesa >= 0 ? (
+                <>
+                  Vocês deram <b>{formatBRL(summary.lucroMesa)}</b> de prejuízo pr{estab}.
+                </>
+              ) : (
+                <>
+                  Dessa vez {estab} ganhou <b>{formatBRL(-summary.lucroMesa)}</b>.
+                </>
+              )}
+            </p>
             <button
-              className={s.soundToggleBtn}
-              onClick={handleToggleSound}
-              title={soundMuted ? 'Ativar Efeitos Sonoros' : 'Silenciar Sons'}
+              type="button"
+              className={ui.secondary}
+              onClick={handleShareWithImages}
+              disabled={generatingImages}
             >
-              {soundMuted ? '🔇 Som Desativado' : '🔊 Som Ativo'}
+              Mandar no WhatsApp
             </button>
-
-            {isRevealing && (
+            <div className={s.minor}>
               <button
-                className={s.skipAnimBtn}
-                onClick={skipAnimation}
-                title="Pular animação e ver resultado completo"
-                style={{ marginTop: 0 }}
-              >
-                ⏩ Pular Revelação
-              </button>
-            )}
-
-            {revealStep === 5 && (
-              <button
-                className={s.replayAnimBtn}
-                onClick={replayAnimation}
-                title="Rever a animação dramática do pódio"
-                style={{ margin: 0 }}
-              >
-                🔁 Rever Revelação
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* ── PÓDIO VISUAL (1º, 2º e 3º) COM ANIMAÇÃO KAHOOT ── */}
-        <div className={`${s.podiumStage} ${isRumbling ? s.stageRumbling : ''}`}>
-          {/* Holofote Dinâmico de Palco */}
-          {isRevealing && <div className={s.spotlightBeam} style={getSpotlightStyle()} />}
-
-          {/* 2º Lugar (Prata) */}
-          <div
-            className={`${s.podiumCol} ${s.podiumCol2} ${
-              revealStep >= 2 ? s.podiumColRevealed : s.podiumColHidden
-            }`}
-          >
-            {revealStep < 2 ? (
-              <div className={s.mysteryPlaceholder}>
-                <div className={s.mysteryBox}>❓</div>
-              </div>
-            ) : top2 ? (
-              <>
-                <AvatarImg
-                  avatarId={top2.emoji}
-                  className={`${s.podiumAvatarImg} ${s.podiumAvatarPop}`}
-                />
-                <span className={s.podiumName}>{top2.name}</span>
-                <span className={s.podiumScore}>{formatUnits(top2.fatias)}</span>
-                <div className={`${s.podiumPedestal} ${s.pedestal2}`}>
-                  <span className={s.podiumRankNum}>2</span>
-                </div>
-              </>
-            ) : (
-              <div className={s.podiumEmpty} />
-            )}
-          </div>
-
-          {/* 1º Lugar (Ouro / Grande Campeão) */}
-          <div
-            className={`${s.podiumCol} ${s.podiumCol1} ${
-              revealStep >= 4 ? s.podiumColRevealed : s.podiumColHidden
-            }`}
-          >
-            {revealStep < 4 ? (
-              <div className={s.mysteryPlaceholder}>
-                <div
-                  className={`${s.mysteryBox} ${
-                    revealStep === 3 ? s.drumBoxVibrating : ''
-                  }`}
-                  style={{
-                    borderColor: revealStep === 3 ? '#FFD166' : 'var(--yellow)',
-                    background:
-                      revealStep === 3
-                        ? 'rgba(255, 209, 102, 0.35)'
-                        : 'rgba(255, 209, 102, 0.15)',
-                    fontSize: revealStep === 3 ? '32px' : '26px',
-                  }}
-                >
-                  {revealStep === 3 ? '🥁' : '👑'}
-                </div>
-              </div>
-            ) : top1 ? (
-              <>
-                <div className={s.sunburstRays} />
-                <span className={s.sparkleFloat1}>✨</span>
-                <span className={s.sparkleFloat2}>⭐</span>
-                <span className={`${s.podiumCrown} ${s.podiumCrownDrop}`}>👑</span>
-                <AvatarImg
-                  avatarId={top1.emoji}
-                  className={`${s.podiumAvatarImg} ${s.avatarGoldImg} ${s.podiumAvatarPop} ${s.avatarGoldGlow}`}
-                />
-                <span className={`${s.podiumName} ${s.nameGold}`}>{top1.name}</span>
-                <span className={s.podiumScoreBold}>{formatUnits(top1.fatias)}</span>
-                <div className={`${s.podiumPedestal} ${s.pedestal1}`}>
-                  <span className={s.podiumRankNum}>1</span>
-                </div>
-              </>
-            ) : null}
-          </div>
-
-          {/* 3º Lugar (Bronze) */}
-          <div
-            className={`${s.podiumCol} ${s.podiumCol3} ${
-              revealStep >= 1 ? s.podiumColRevealed : s.podiumColHidden
-            }`}
-          >
-            {revealStep < 1 ? (
-              <div className={s.mysteryPlaceholder}>
-                <div className={s.mysteryBox}>❓</div>
-              </div>
-            ) : top3 ? (
-              <>
-                <AvatarImg
-                  avatarId={top3.emoji}
-                  className={`${s.podiumAvatarImg} ${s.podiumAvatarPop}`}
-                />
-                <span className={s.podiumName}>{top3.name}</span>
-                <span className={s.podiumScore}>{formatUnits(top3.fatias)}</span>
-                <div className={`${s.podiumPedestal} ${s.pedestal3}`}>
-                  <span className={s.podiumRankNum}>3</span>
-                </div>
-              </>
-            ) : (
-              <div className={s.podiumEmpty} />
-            )}
-          </div>
-        </div>
-
-        {/* ── SEÇÕES FINAIS (FADE-IN REVELADAS NA ETAPA 5) ── */}
-        {revealStep === 5 && (
-          <div
-            className={s.revealedSection}
-            style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}
-          >
-            {/* ── TROFÉUS CÔMICOS ── */}
-            {awards.length > 0 && (
-              <div className={s.awardsSection}>
-                <h3 className={s.awardsSectionTitle}>🎖️ Premiações Oficiais</h3>
-                <div className={s.awardsList}>
-                  {awards.map((aw, idx) => (
-                    <div key={idx} className={s.awardCard}>
-                      <span className={s.awardEmoji}>{aw.emoji}</span>
-                      <div className={s.awardInfo}>
-                        <p className={s.awardTitle}>{aw.title}</p>
-                        <p className={s.awardDesc}>{aw.description}</p>
-                        <div className={s.awardRecipientRow}>
-                          <span className={s.awardRecipientLabel}>Vencedor:</span>
-                          <AvatarImg
-                            avatarId={aw.recipientEmoji}
-                            className={s.awardRecipientAvatar}
-                          />
-                          <strong className={s.awardRecipientName}>
-                            {aw.recipientName}
-                          </strong>
-                          <span className={s.awardRecipientStat}>({aw.stat})</span>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* ── RESUMO DA MESA ── */}
-            <div className={s.podiumSummaryCard}>
-              <h4 className={s.podiumSummaryTitle}>📊 Balanço Final da Mesa</h4>
-              <div className={s.podiumSummaryGrid}>
-                <div className={s.podiumSummaryItem}>
-                  <span className={s.podiumSummaryLabel}>
-                    {brand.item.plural.charAt(0).toUpperCase() +
-                      brand.item.plural.slice(1)}{' '}
-                    Devorad{brand.item.unitGender === 'o' ? 'os' : 'as'}
-                  </span>
-                  <span className={s.podiumSummaryVal}>
-                    {summary.totalFatias} {brand.item.emoji}
-                  </span>
-                </div>
-                <div className={s.podiumSummaryItem}>
-                  <span className={s.podiumSummaryLabel}>Média por Pessoa</span>
-                  <span className={s.podiumSummaryVal}>
-                    {formatUnits(summary.mediaFatias)}
-                  </span>
-                </div>
-                <div className={s.podiumSummaryItem}>
-                  <span className={s.podiumSummaryLabel}>Valor Consumido</span>
-                  <span className={s.podiumSummaryVal}>
-                    {formatBRL(summary.totalConsumido)}
-                  </span>
-                </div>
-                <div className={s.podiumSummaryItem}>
-                  <span className={s.podiumSummaryLabel}>
-                    {summary.lucroMesa >= 0
-                      ? `Prejuízo n${
-                          brand.establishmentType === 'pizzaria'
-                            ? 'a Pizzaria'
-                            : 'o Restaurante'
-                        }`
-                      : `Lucro d${
-                          brand.establishmentType === 'pizzaria'
-                            ? 'a Pizzaria'
-                            : 'o Restaurante'
-                        }`}
-                  </span>
-                  <span
-                    className={`${s.podiumSummaryVal} ${
-                      summary.lucroMesa >= 0 ? s.valGreen : s.valRed
-                    }`}
-                  >
-                    {summary.lucroMesa >= 0
-                      ? formatBRL(summary.lucroMesa)
-                      : formatBRL(Math.abs(summary.lucroMesa))}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* ── AÇÕES COM GERAÇÃO DE IMAGENS ── */}
-            <div className={s.podiumActions}>
-              <button
-                className={s.shareWhatsappBtn}
-                onClick={handleShareWithImages}
+                type="button"
+                className={ui.ghost}
+                onClick={handleDownloadImages}
                 disabled={generatingImages}
               >
-                {generatingImages ? (
-                  '⏳ Salvando e Abrindo WhatsApp...'
-                ) : (
-                  '📲 Compartilhar no WhatsApp (Salvar 2 Imagens & Enviar)'
-                )}
+                Baixar imagens
               </button>
-
-              <div className={s.secondaryShareRow}>
-                <button
-                  className={s.downloadImgsBtn}
-                  onClick={handleDownloadImages}
-                  disabled={generatingImages}
-                  title="Salvar imagens no seu celular ou computador"
-                >
-                  📥 Baixar 2 Imagens (Pódio + Ranking)
-                </button>
-                <button
-                  className={s.textOnlyBtn}
-                  onClick={handleShareWhatsAppTextOnly}
-                  title="Enviar apenas o resumo em texto"
-                >
-                  💬 Apenas Texto
-                </button>
-              </div>
-
-              {statusFeedback && (
-                <div className={s.shareStatusToast}>{statusFeedback}</div>
-              )}
-
-              {isHost && (
-                <button className={s.secondaryBtn} onClick={handleReopen}>
-                  🔄 Reabrir Mesa (Continuar Comendo)
-                </button>
-              )}
-
-              <button className={s.leaveBtn} onClick={onLeaveRoom}>
-                🚪 Sair da Sala
+              <button type="button" className={ui.ghost} onClick={handleShareWhatsAppTextOnly}>
+                Mandar só texto
               </button>
-
-              <p className={s.podiumDevFooter}>
-                Desenvolvido por{' '}
-                <a
-                  href="https://alexon.dev"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={s.podiumDevLink}
-                >
-                  alexon.dev 🚀
-                </a>
-              </p>
             </div>
+            <p role="status">{statusFeedback}</p>
           </div>
-        )}
 
-        {/* ── TEMPLATES OFFSCREEN PARA CAPTURA DAS DUAS IMAGENS ── */}
-        <ShareCards
-          ref={cardsRef}
-          room={room}
-          ranking={ranking}
-          summary={summary}
-          awards={awards}
-        />
-      </div>
-    </div>
+          {awards.length > 0 && (
+            <section className={`${ui.paper} ${s.awards}`} aria-labelledby="premios">
+              <h3 id="premios" className={ui.paperTitle}>
+                Prêmios da noite
+              </h3>
+              <ul>
+                {awards.map(aw => (
+                  <li key={aw.title}>
+                    <AvatarImg avatarId={aw.recipientEmoji} alt="" className={s.avatar} />
+                    <div>
+                      <b>
+                        {aw.title}: {aw.recipientName}
+                      </b>
+                      <p>{aw.description}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <div className={s.minor}>
+            {isHost && (
+              <button type="button" className={ui.ghost} onClick={handleReopen}>
+                Reabrir a mesa
+              </button>
+            )}
+            <button type="button" className={ui.ghost} onClick={onLeaveRoom}>
+              Sair da mesa
+            </button>
+          </div>
+        </div>
+      )}
+
+      <ShareCards
+        podiumRef={podiumRef}
+        rankingRef={rankingRef}
+        room={room}
+        ranking={ranking}
+        summary={summary}
+        awards={awards}
+      />
+    </dialog>
   )
 }

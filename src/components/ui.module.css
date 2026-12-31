@@ -1,0 +1,171 @@
+/* Peças compartilhadas: títulos, papel, campos, botões e janela. */
+.title {
+  font: 400 clamp(2.5rem, 11.5vw, 4rem) / 0.98 var(--display);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.lead {
+  font-size: 1.125rem;
+  text-wrap: pretty;
+}
+
+/* Comanda: papel destacado do bloco, com a borda de baixo picotada. */
+.paper {
+  --dente: 12px;
+  padding: 1.25rem 1.15rem calc(1.25rem + var(--dente));
+  background: var(--papel);
+  color: var(--tinta);
+  -webkit-mask:
+    linear-gradient(#000 0 0) top / 100% calc(100% - var(--dente)) no-repeat,
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom /
+      calc(var(--dente) * 2) var(--dente) repeat-x;
+  mask:
+    linear-gradient(#000 0 0) top / 100% calc(100% - var(--dente)) no-repeat,
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom /
+      calc(var(--dente) * 2) var(--dente) repeat-x;
+}
+.paperTitle {
+  font: 400 1.6rem/1.1 var(--display);
+}
+
+.field {
+  display: grid;
+  gap: 0.35rem;
+}
+.label {
+  font-weight: 700;
+}
+.hint {
+  color: var(--tinta-2);
+  font-size: 0.95rem;
+}
+.input {
+  width: 100%;
+  min-height: 52px;
+  padding: 0.5rem 0.85rem;
+  border: 2px solid var(--tinta);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--tinta);
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+.input::placeholder {
+  color: var(--tinta-2);
+  font-weight: 500;
+}
+
+.primary,
+.secondary,
+.ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  min-height: 56px;
+  padding: 0.6rem 1.25rem;
+  border-radius: 14px;
+  font-weight: 700;
+  font-size: 1.05rem;
+  line-height: 1.15;
+  text-decoration: none;
+  transition: transform 0.14s var(--saida);
+}
+.primary:active:not(:disabled),
+.secondary:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.primary {
+  background: var(--queijo);
+  color: var(--tinta);
+}
+.secondary {
+  background: var(--tinta);
+  color: #fff;
+}
+.ghost {
+  min-height: 44px;
+  padding: 0.4rem 0.75rem;
+  font-size: 1rem;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+@media (hover: hover) {
+  .primary:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--queijo) 82%, #fff);
+  }
+  .secondary:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--tinta) 84%, #fff);
+  }
+  .ghost:hover {
+    text-decoration-thickness: 2px;
+  }
+}
+
+.error {
+  padding: 0.75rem 0.9rem;
+  border-radius: 10px;
+  background: var(--mesa);
+  color: #fff;
+  font-weight: 600;
+}
+
+.good {
+  color: var(--pago);
+}
+.bad {
+  color: var(--mesa);
+}
+
+.dialog {
+  width: min(30rem, calc(100vw - 1.5rem));
+  max-height: calc(100dvh - 1.5rem);
+  margin: auto;
+  padding: 1.4rem;
+  border: 0;
+  border-radius: 20px;
+  background: var(--papel);
+  color: var(--tinta);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.dialog::backdrop {
+  background: rgb(25 8 10 / 0.72);
+}
+.dialog[open] {
+  animation: open 0.32s var(--saida);
+}
+@keyframes open {
+  from {
+    transform: translateY(28px) scale(0.97);
+    opacity: 0;
+  }
+}
+.dialogHead {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+.close {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin: -0.4rem -0.4rem 0 0;
+  border-radius: 12px;
+  font-size: 1.6rem;
+  line-height: 1;
+}
+.actions {
+  display: grid;
+  gap: 0.6rem;
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

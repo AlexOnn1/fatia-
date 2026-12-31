@@ -6,7 +6,9 @@ import {
   clearCustomFirebaseConfig,
   type FirebaseConfigData,
 } from '../services/firebase'
-import s from '../App.module.css'
+import { Modal } from './Modal'
+import ui from './ui.module.css'
+import s from './FirebaseModal.module.css'
 
 interface FirebaseModalProps {
   onClose: () => void
@@ -21,7 +23,7 @@ export function FirebaseModal({ onClose }: FirebaseModalProps) {
   const [messagingSenderId, setMessagingSenderId] = useState(activeFirebaseConfig.messagingSenderId || '')
   const [appId, setAppId] = useState(activeFirebaseConfig.appId || '')
   const [jsonInput, setJsonInput] = useState('')
-  const [showJsonInput, setShowJsonInput] = useState(false)
+  const [jsonError, setJsonError] = useState(false)
   const [copiedRules, setCopiedRules] = useState(false)
 
   const handleJsonPaste = () => {
@@ -42,9 +44,9 @@ export function FirebaseModal({ onClose }: FirebaseModalProps) {
       if (parsed.storageBucket) setStorageBucket(parsed.storageBucket)
       if (parsed.messagingSenderId) setMessagingSenderId(parsed.messagingSenderId)
       if (parsed.appId) setAppId(parsed.appId)
-      setShowJsonInput(false)
+      setJsonError(false)
     } catch {
-      alert('Não foi possível ler o JSON. Por favor, cole os campos individualmente.')
+      setJsonError(true)
     }
   }
 
@@ -75,148 +77,83 @@ export function FirebaseModal({ onClose }: FirebaseModalProps) {
     setTimeout(() => setCopiedRules(false), 2000)
   }
 
+  const fields = [
+    { id: 'fb-key', label: 'API Key', value: apiKey, set: setApiKey, required: true },
+    { id: 'fb-db', label: 'Database URL', value: databaseURL, set: setDatabaseURL, required: true, type: 'url' },
+    { id: 'fb-project', label: 'Project ID', value: projectId, set: setProjectId, required: true },
+    { id: 'fb-auth', label: 'Auth Domain (opcional)', value: authDomain, set: setAuthDomain },
+  ]
+
   return (
-    <div className={s.modalBackdrop}>
-      <div className={s.firebaseModal}>
-        <button className={s.modalCloseBtn} onClick={onClose} aria-label="Fechar">
-          ✕
-        </button>
-
-        <div className={s.firebaseHeader}>
-          <span className={s.firebaseIcon}>🔥</span>
-          <h2 className={s.firebaseTitle}>Configurar Firebase</h2>
-          <p className={s.firebaseSubtitle}>
-            Conecte múltiplos celulares na mesma mesa em tempo real de forma 100% gratuita!
-          </p>
-        </div>
-
-        <div className={s.firebaseStatusBox}>
-          Status Atual:{' '}
-          {isFirebaseConfigured ? (
-            <strong style={{ color: 'var(--green-dark)' }}>🟢 Conectado na Nuvem</strong>
-          ) : (
-            <strong style={{ color: 'var(--red-dark)' }}>🟡 Modo Local (Offline)</strong>
-          )}
-        </div>
-
-        {/* GUIA PASSO A PASSO */}
-        <div className={s.firebaseSteps}>
-          <h3 className={s.stepsTitle}>Como criar seu banco gratuito (2 min):</h3>
-          <ol className={s.stepsList}>
-            <li>
-              Acesse o{' '}
-              <a
-                href="https://console.firebase.google.com"
-                target="_blank"
-                rel="noreferrer"
-                className={s.link}
-              >
-                Firebase Console ↗
-              </a>{' '}
-              e crie um projeto gratuito.
-            </li>
-            <li>
-              No menu lateral, vá em <strong>Build &gt; Realtime Database</strong> e clique em{' '}
-              <strong>Criar Banco de Dados</strong>.
-            </li>
-            <li>
-              Na aba <strong>Regras (Rules)</strong>, permita leitura e escrita:{' '}
-              <button type="button" className={s.copyRulesBtn} onClick={copyRules}>
-                {copiedRules ? 'Copiado! ✅' : 'Copiar Regras 📋'}
-              </button>
-            </li>
-            <li>
-              Nas <strong>Configurações do Projeto ⚙️</strong>, adicione um aplicativo <strong>Web (&lt;/&gt;)</strong> e copie as credenciais abaixo.
-            </li>
-          </ol>
-        </div>
-
-        {/* OPÇÃO DE COLAR JSON */}
-        <div className={s.jsonToggleWrap}>
-          <button
-            type="button"
-            className={s.textBtn}
-            onClick={() => setShowJsonInput(!showJsonInput)}
-          >
-            {showJsonInput ? '▲ Ocultar colagem de código' : '▼ Colar bloco firebaseConfig do console'}
-          </button>
-          {showJsonInput && (
-            <div className={s.jsonBox}>
-              <textarea
-                className={s.jsonTextarea}
-                placeholder="Cole aqui o objeto: { apiKey: '...', databaseURL: '...', ... }"
-                value={jsonInput}
-                onChange={e => setJsonInput(e.target.value)}
-                rows={4}
-              />
-              <button type="button" className={s.secondaryBtn} onClick={handleJsonPaste}>
-                Preencher Campos
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* FORMULÁRIO DE CREDENCIAIS */}
-        <form onSubmit={handleSave} className={s.firebaseForm}>
-          <div className={s.formGroupSmall}>
-            <label className={s.label}>API Key</label>
-            <input
-              type="text"
-              className={s.textInputSmall}
-              placeholder="AIzaSy..."
-              value={apiKey}
-              onChange={e => setApiKey(e.target.value)}
-              required
-            />
-          </div>
-
-          <div className={s.formGroupSmall}>
-            <label className={s.label}>Database URL (Obrigatório)</label>
-            <input
-              type="url"
-              className={s.textInputSmall}
-              placeholder="https://seu-projeto-default-rtdb.firebaseio.com"
-              value={databaseURL}
-              onChange={e => setDatabaseURL(e.target.value)}
-              required
-            />
-          </div>
-
-          <div className={s.formGroupSmall}>
-            <label className={s.label}>Project ID</label>
-            <input
-              type="text"
-              className={s.textInputSmall}
-              placeholder="meu-projeto-fatia"
-              value={projectId}
-              onChange={e => setProjectId(e.target.value)}
-              required
-            />
-          </div>
-
-          <div className={s.formGroupSmall}>
-            <label className={s.label}>Auth Domain (Opcional)</label>
-            <input
-              type="text"
-              className={s.textInputSmall}
-              placeholder="meu-projeto.firebaseapp.com"
-              value={authDomain}
-              onChange={e => setAuthDomain(e.target.value)}
-            />
-          </div>
-
-          <div className={s.firebaseModalActions}>
-            <button type="submit" className={s.primaryBtn}>
-              💾 Salvar e Conectar
+    <Modal title="Conectar outros celulares" onClose={onClose}>
+      <div className={ui.actions}>
+        <p>A mesa ao vivo usa um banco gratuito do Firebase. Leva uns dois minutos:</p>
+        <ol className={s.steps}>
+          <li>
+            Crie um projeto no{' '}
+            <a href="https://console.firebase.google.com" target="_blank" rel="noreferrer">
+              Firebase Console
+            </a>
+            .
+          </li>
+          <li>Em Build, abra Realtime Database e crie o banco.</li>
+          <li>
+            Na aba Regras, libere as salas.{' '}
+            <button type="button" className={s.inline} onClick={copyRules}>
+              {copiedRules ? 'Regras copiadas' : 'Copiar regras'}
             </button>
-            {isFirebaseConfigured && (
-              <button type="button" className={s.leaveBtn} onClick={handleClear}>
-                🗑️ Limpar Configuração
-              </button>
+          </li>
+          <li>Nas configurações do projeto, adicione um app Web e traga as credenciais.</li>
+        </ol>
+
+        <details>
+          <summary>Colar o bloco firebaseConfig inteiro</summary>
+          <div className={ui.actions}>
+            <textarea
+              className={ui.input}
+              aria-label="Bloco firebaseConfig"
+              value={jsonInput}
+              onChange={e => setJsonInput(e.target.value)}
+              rows={4}
+            />
+            {jsonError && (
+              <p className={ui.error} role="alert">
+                Não deu para ler esse bloco. Preencha os campos abaixo.
+              </p>
             )}
+            <button type="button" className={ui.secondary} onClick={handleJsonPaste}>
+              Preencher os campos
+            </button>
           </div>
+        </details>
+
+        <form onSubmit={handleSave} className={ui.actions}>
+          {fields.map(f => (
+            <div key={f.id} className={ui.field}>
+              <label className={ui.label} htmlFor={f.id}>
+                {f.label}
+              </label>
+              <input
+                id={f.id}
+                className={ui.input}
+                type={f.type ?? 'text'}
+                value={f.value}
+                onChange={e => f.set(e.target.value)}
+                required={f.required}
+                autoComplete="off"
+              />
+            </div>
+          ))}
+          <button type="submit" className={ui.primary}>
+            Salvar e conectar
+          </button>
+          {isFirebaseConfigured && (
+            <button type="button" className={ui.ghost} onClick={handleClear}>
+              Remover configuração
+            </button>
+          )}
         </form>
       </div>
-    </div>
+    </Modal>
   )
 }

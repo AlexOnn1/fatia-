@@ -1,4 +1,4 @@
-import { ref, set, get, update, onValue, off } from 'firebase/database'
+import { ref, set, get, update, onValue, onDisconnect } from 'firebase/database'
 import { db, isFirebaseConfigured } from './firebase'
 import type {
   Room,
@@ -9,11 +9,13 @@ import type {
   RoomActivity,
   TenantConfig,
 } from '../types'
-import { calcular, PRECO_FATIA_REFERENCIA } from '../utils'
+import { calcular, establishmentLabel, PRECO_FATIA_REFERENCIA } from '../utils'
 import { getAvatarEmoji } from '../avatars'
+import { saveParticipantSession } from './session'
+import { getActiveTenant } from '../config/tenantConfig'
+import { describeEvent, detectEvents, nextStreak, type GameEvent } from '../gameEvents'
 
 const ROOM_STORAGE_KEY_PREFIX = 'fatia_room_'
-const PARTICIPANT_STORAGE_KEY = 'fatia_current_participant'
 
 // Gerar código fácil de digitar no celular
 export function generateRoomCode(): string {
@@ -23,34 +25,6 @@ export function generateRoomCode(): string {
     code += chars.charAt(Math.floor(Math.random() * chars.length))
   }
   return code
-}
-
-export function getSavedParticipant(): { roomCode: string; participantId: string } | null {
-  try {
-    const raw = localStorage.getItem(PARTICIPANT_STORAGE_KEY)
-    return raw ? JSON.parse(raw) : null
-  } catch {
-    return null
-  }
-}
-
-export function saveParticipantSession(roomCode: string, participantId: string) {
-  try {
-    localStorage.setItem(
-      PARTICIPANT_STORAGE_KEY,
-      JSON.stringify({ roomCode, participantId })
-    )
-  } catch {
-    // ignore storage errors
-  }
-}
-
-export function clearParticipantSession() {
-  try {
-    localStorage.removeItem(PARTICIPANT_STORAGE_KEY)
-  } catch {
-    // ignore
-  }
 }
 
 // ── LOCAL STORAGE / BROADCAST CHANNEL FALLBACK ENGINE ────────
@@ -112,13 +86,7 @@ export async function createRoom({
     updatedAt: now,
   }
 
-  const initialActivity: RoomActivity = {
-    id: 'act_' + now,
-    timestamp: now,
-    participantName: hostParticipant.name,
-    participantEmoji: hostParticipant.emoji,
-    text: 'criou a mesa de comilança! 🚀',
-  }
+  const initialActivity = newActivity(hostParticipant, { kind: 'open' }, getActiveTenant(), now)
 
   const refPrice =
     precoFatiaReferencia && precoFatiaReferencia > 0
@@ -152,6 +120,82 @@ export async function createRoom({
   return { room: newRoom, participantId }
 }
 
+function newActivity(
+  who: Participant,
+  event: GameEvent,
+  brand: TenantConfig,
+  now: number
+): RoomActivity {
+  const activity: RoomActivity = {
+    id: `act_${now}_${Math.random().toString(36).slice(2, 6)}`,
+    timestamp: now,
+    kind: event.kind,
+    participantId: who.id,
+    participantName: who.name,
+    participantEmoji: who.emoji,
+    text: '',
+  }
+  if (event.value !== undefined) activity.value = event.value
+  if (event.rival) {
+    activity.participant2Id = event.rival.id
+    activity.participant2Name = event.rival.name
+    activity.participant2Emoji = event.rival.emoji
+  }
+  const { title, detail } = describeEvent(activity, brand)
+  activity.text = `${title.startsWith(who.name) ? title.slice(who.name.length).trim() : title} ${detail}`
+  return activity
+}
+
+export async function getRoom(roomCode: string): Promise<Room | null> {
+  if (isFirebaseConfigured && db) {
+    const snapshot = await get(ref(db, `rooms/${roomCode}`))
+    return snapshot.exists() ? (snapshot.val() as Room) : null
+  }
+  return getLocalRoom(roomCode)
+}
+
+/** Volta para um lugar que já existe na sala, com a contagem que estava lá. */
+export async function resumeSeat(
+  roomCode: string,
+  participantId: string
+): Promise<{ room: Room; participantId: string }> {
+  const room = await getRoom(roomCode)
+  const participant = room?.participants?.[participantId]
+  if (!room || !participant) throw new Error('Esse lugar não existe mais. Entre como uma pessoa nova.')
+
+  const now = Date.now()
+  const activity = newActivity(participant, { kind: 'back' }, getActiveTenant(), now)
+  room.activities = { ...room.activities, [activity.id]: activity }
+  if (isFirebaseConfigured && db) {
+    await set(ref(db, `rooms/${roomCode}/activities/${activity.id}`), activity)
+  } else {
+    setLocalRoom(room)
+  }
+
+  saveParticipantSession(roomCode, participantId)
+  return { room, participantId }
+}
+
+/** Marca quem está com a mesa aberta. O próprio servidor apaga a marca se a conexão cair. */
+export function trackPresence(roomCode: string, participantId: string): () => void {
+  if (!isFirebaseConfigured || !db) return () => {}
+  const online = ref(db, `rooms/${roomCode}/participants/${participantId}/online`)
+  const connection = ref(db, '.info/connected')
+  const ignore = (err: unknown) => console.warn('Presença indisponível:', err)
+  const unsubscribe = onValue(connection, snapshot => {
+    if (snapshot.val() !== true) return
+    onDisconnect(online)
+      .set(false)
+      .then(() => set(online, true))
+      .catch(ignore)
+  })
+  return () => {
+    unsubscribe()
+    onDisconnect(online).cancel().catch(ignore)
+    set(online, false).catch(ignore)
+  }
+}
+
 export async function joinRoom({
   roomCode,
   participantName,
@@ -162,24 +206,13 @@ export async function joinRoom({
   emoji: string
 }): Promise<{ room: Room; participantId: string }> {
   const cleanCode = roomCode.replace(/\s+/g, '').toUpperCase()
-  let room: Room | null = null
-
-  if (isFirebaseConfigured && db) {
-    const snapshot = await get(ref(db, `rooms/${cleanCode}`))
-    if (snapshot.exists()) {
-      room = snapshot.val() as Room
-    }
-  } else {
-    room = getLocalRoom(cleanCode)
-  }
+  const room = await getRoom(cleanCode)
 
   if (!room) {
     if (!isFirebaseConfigured) {
-      throw new Error(
-        'Sala não encontrada. Como o Firebase ainda não foi configurado no arquivo .env, as salas só funcionam na mesma janela do navegador. Para conectar celulares ou dispositivos diferentes, configure o Firebase!'
-      )
+      throw new Error('Mesa não encontrada. Sem banco configurado, ela só existe no navegador que a abriu.')
     }
-    throw new Error('Sala não encontrada. Verifique o código e tente novamente.')
+    throw new Error('Nenhuma mesa com esse código. Confira com quem abriu.')
   }
 
   const participantId = 'p_' + Math.random().toString(36).substring(2, 9)
@@ -195,13 +228,7 @@ export async function joinRoom({
     updatedAt: now,
   }
 
-  const joinActivity: RoomActivity = {
-    id: 'act_' + now,
-    timestamp: now,
-    participantName: newParticipant.name,
-    participantEmoji: newParticipant.emoji,
-    text: 'entrou na mesa para competir! 🍽️',
-  }
+  const joinActivity = newActivity(newParticipant, { kind: 'join' }, getActiveTenant(), now)
 
   if (isFirebaseConfigured && db) {
     await update(ref(db, `rooms/${cleanCode}/participants/${participantId}`), newParticipant)
@@ -219,292 +246,41 @@ export async function joinRoom({
   return { room, participantId }
 }
 
-// Determinar atividades e interações divertidas entre usuários
-function determineActivity(
-  room: Room | null | undefined,
-  participantId: string,
-  newFatias: number,
-  participantName: string,
-  participantEmoji: string
-): Omit<RoomActivity, 'id' | 'timestamp'> | null {
-  if (!room) return null
-  const currentP = room.participants?.[participantId]
-  const oldFatias = currentP?.fatias ?? 0
-
-  // Se reduziu ou não aumentou, não gera notificação de comilança
-  if (newFatias <= oldFatias) return null
-
-  const allParticipants = Object.values(room.participants || {})
-  const otherParticipants = allParticipants.filter(p => p.id !== participantId)
-
-  // 1. REVIRAVOLTA NA LIDERANÇA (OVERTAKE)
-  if (otherParticipants.length > 0) {
-    const sortedOthers = [...otherParticipants].sort((a, b) => b.fatias - a.fatias)
-    const formerLeader = sortedOthers[0]
-
-    if (formerLeader && formerLeader.fatias >= 3) {
-      if (oldFatias <= formerLeader.fatias && newFatias > formerLeader.fatias) {
-        return {
-          participantName,
-          participantEmoji,
-          participant2Name: formerLeader.name,
-          participant2Emoji: formerLeader.emoji,
-          type: 'overtake',
-          badge: '👑 REVIRAVOLTA',
-          text: `acabou de ultrapassar ${formerLeader.name} e assumiu a liderança da mesa! A coroa mudou de dono! 👑⚡`,
-        }
-      }
-
-      // 2. EMPATE NO TOPO (TIE AT THE TOP)
-      if (oldFatias < formerLeader.fatias && newFatias === formerLeader.fatias && newFatias >= 5) {
-        return {
-          participantName,
-          participantEmoji,
-          participant2Name: formerLeader.name,
-          participant2Emoji: formerLeader.emoji,
-          type: 'tie',
-          badge: '⚔️ RIVALIDADE',
-          text: `empatou com ${formerLeader.name} em ${newFatias} fatias no topo! Disputa acirrada fatia por fatia! ⚔️🍕`,
-        }
-      }
-    }
-  }
-
-  // 3. DUPLA MONSTRA / COMBINADA (DUO SYNERGY)
-  // Ex: "Alex e Bubuo estão sem comer tem uns 3 dias! Os dois comeram 50 fatias juntos 😨"
-  if (otherParticipants.length > 0) {
-    const sortedOthers = [...otherParticipants].sort((a, b) => b.fatias - a.fatias)
-    const topOther = sortedOthers[0]
-    if (topOther && topOther.fatias >= 4 && newFatias >= 4) {
-      const duoTotal = newFatias + topOther.fatias
-      const oldDuoTotal = oldFatias + topOther.fatias
-
-      const duoMilestones = [15, 25, 35, 45, 50, 60, 75, 100]
-      const hitMilestone = duoMilestones.find(m => oldDuoTotal < m && duoTotal >= m)
-
-      if (hitMilestone) {
-        const duoPhrases = [
-          `e ${topOther.name} estão sem comer tem uns 3 dias! Os dois comeram ${hitMilestone} fatias juntos! 😨🍽️`,
-          `e ${topOther.name} formam a Dupla da Destruição: já são ${hitMilestone} fatias combinadas! O garçom tá em pânico! 🤝💥`,
-          `e ${topOther.name} somam ${hitMilestone} fatias juntos! Se juntar os dois não sobra nem borda recheada na pizzaria! 🚨🍕`,
-        ]
-        const text = duoPhrases[Math.floor(Math.random() * duoPhrases.length)]
-
-        return {
-          participantName,
-          participantEmoji,
-          participant2Name: topOther.name,
-          participant2Emoji: topOther.emoji,
-          type: 'duo',
-          badge: '😨 DUPLA MONSTRA',
-          text,
-        }
-      }
-    }
-  }
-
-  // 4. ROMBO COLETIVO DA MESA
-  const totalTableSlices = allParticipants.reduce(
-    (acc, p) => acc + (p.id === participantId ? newFatias : p.fatias),
-    0
-  )
-  const oldTotalTable = allParticipants.reduce((acc, p) => acc + p.fatias, 0)
-  const tableMilestones = [20, 35, 50, 75, 100, 150]
-  const hitTableMilestone = tableMilestones.find(m => oldTotalTable < m && totalTableSlices >= m)
-
-  if (hitTableMilestone && allParticipants.length > 1) {
-    return {
-      participantName,
-      participantEmoji,
-      type: 'table',
-      badge: '🚨 MARCO DA MESA',
-      text: `fez a mesa inteira bater ${hitTableMilestone} FATIAS coletivas! O gerente foi visto chorando no estoque! 💸😭`,
-    }
-  }
-
-  // 5. BANTER COM QUEM COMEU MUITO POUCO (DIFERENÇA ABISMAL)
-  if (newFatias === 10 || newFatias === 15) {
-    const lanterna = [...otherParticipants].sort((a, b) => a.fatias - b.fatias)[0]
-    if (lanterna && lanterna.fatias <= 2) {
-      return {
-        participantName,
-        participantEmoji,
-        participant2Name: lanterna.name,
-        participant2Emoji: lanterna.emoji,
-        type: 'duo',
-        badge: '🐢 DIFERENÇA HISTÓRICA',
-        text: `já tá na ${newFatias}ª fatia, enquanto ${lanterna.name} ainda tá com ${lanterna.fatias}... mastigando em câmera lenta ou já desistiu? 🐢🍕`,
-      }
-    }
-  }
-
-  // 6. MARCOS INDIVIDUAIS DE FATIAS (COM MÚLTIPLAS VARIAÇÕES DIVERTIDAS)
-  const fatiasParaEmpatar = Math.ceil(room.valorRodizio / (room.precoFatiaReferencia || 8.5))
-
-  if (newFatias === fatiasParaEmpatar && newFatias >= 4) {
-    const empatePhrases = [
-      '🚨 ALERTA GERAL: ACABOU DE EMPATAR A CONTA! Daqui pra frente é só prejuízo pro dono da pizzaria! 🤑📈',
-      '🎯 Bateu a meta de empate! A pizzaria tá oficialmente trabalhando de graça pra ele! 💸✨',
-      'cravou o empate financeiro do rodízio! Agora começa a operação lucro limpo! 🍕💰',
-    ]
-    return {
-      participantName,
-      participantEmoji,
-      type: 'milestone',
-      badge: '🤑 EMPATOU',
-      text: empatePhrases[Math.floor(Math.random() * empatePhrases.length)],
-    }
-  }
-
-  const milestonePool: Record<number, string[]> = {
-    3: [
-      'deu a largada e a primeira borda recheada já virou história! 🍕',
-      'engrenou a 3ª fatia, o estômago acabou de acordar! 🚗💨',
-      'já abriu os trabalhos com 3 fatias no bucho! 🍽️',
-    ],
-    5: [
-      'bateu 5 fatias e garantiu para a mesa: "tô só no aquecimento!" 🔥',
-      'chegou na 5ª fatia! O garçom já decorou a cara dele! 👀🍕',
-      '5 fatias pra conta! Agora a comilança começou de verdade! 🍽️',
-    ],
-    8: [
-      'já tá com 8 fatias! O gerente da pizzaria começou a passar mal na cozinha! 📉',
-      '8 fatias engolidas! O botão da calça deu o primeiro estalo de alerta! 👖⚠️',
-      'oitava fatia no papo! O ritmo tá impressionante! 🚀🍕',
-    ],
-    10: [
-      'CHEGOU NOS DOIS DÍGITOS (10 fatias)! O estômago tá roncando vitória! 🏆🍕',
-      '10ª fatia devorada! A mesa ao lado parou tudo pra assistir essa máquina humana! 👏🤤',
-      '10 fatias! Pediu pra desabotoar o jeans com orgulho de campeão! 🏆👖',
-    ],
-    12: [
-      'passou de uma DÚZIA de fatias (12)! Isso não é rodízio, é sequestro de mussarela! 🧀🚨',
-      '12 fatias! Alguém avisa a cozinha que o buffet tá sendo saqueado! 🏃‍♂️🍕',
-      'uma dúzia limpa no prato! Não passa nem água mais! 🥤💥',
-    ],
-    15: [
-      '15 FATIAS! O garçom tá fingindo que não ouviu o chamado da mesa pra não trazer mais! 🧯💨',
-      '15 fatias no bucho! A pizzaria tá cogitando fechar as portas mais cedo! 😱💸',
-      '15 FATIAS! O estômago dele devia ser tombado pelo patrimônio histórico! 🏛️🍕',
-    ],
-    18: [
-      '18 FATIAS?! Chama o SAMU ou chama mais pizza! Essa fera desafia as leis da física! 🚑🍕',
-      '18 fatias! O forno a lenha não tá dando conta da velocidade de mastigação! 🚒🔥',
-    ],
-    20: [
-      '👑 20 FATIAS! UMA LENDA VIVA NA MESA! O dono da pizzaria tá chorando no cantinho do estoque! (e o pessoal da cozinha tbm) 😭👑',
-      '20 FATIAS! Alguém traz um troféu e uma ambulância pra esse passa fome! 🏆🪨',
-    ],
-    25: [
-      '25 FATIAS?! BOA SORTE NO BANHEIRO KKKKKKKKKKKKKKKKKKKKKK! 🌋',
-    ],
-    30: [
-      '30 FATIAS! O PROCON foi acionado, isso foi considerado assalto à pizzaria! 🚨🤯',
-    ],
-  }
-
-  const pool = milestonePool[newFatias]
-  if (pool && pool.length > 0) {
-    const text = pool[Math.floor(Math.random() * pool.length)]
-    return {
-      participantName,
-      participantEmoji,
-      type: 'milestone',
-      badge: newFatias >= 20 ? '👑 LENDA' : newFatias >= 10 ? '🏆 10 FATIAS' : '🔥 MARCO',
-      text,
-    }
-  }
-
-  return null
-}
-
-/**
- * Remove recursivamente valores `undefined` para evitar que o Firebase
- * Realtime Database lance erro e trave a aplicação.
- */
-function sanitizePayload<T>(val: T): T {
-  if (val === null || typeof val !== 'object') {
-    return val
-  }
-  if (Array.isArray(val)) {
-    return val.map(sanitizePayload) as unknown as T
-  }
-  const clean: Record<string, unknown> = {}
-  for (const [k, v] of Object.entries(val as Record<string, unknown>)) {
-    if (v !== undefined) {
-      clean[k] = sanitizePayload(v)
-    }
-  }
-  return clean as T
-}
-
 export async function updateParticipantSlices({
   roomCode,
   participantId,
   fatias,
-  participantName,
-  participantEmoji,
   currentRoom,
 }: {
   roomCode: string
   participantId: string
   fatias: number
-  participantName: string
-  participantEmoji: string
   currentRoom?: Room
 }): Promise<void> {
   const cleanCode = roomCode.replace(/\s+/g, '').toUpperCase()
   const validFatias = Math.max(0, fatias)
   const now = Date.now()
+  const room = currentRoom || getLocalRoom(cleanCode)
+  const me = room?.participants?.[participantId]
+  if (!room || !me) return
 
-  const roomToUse = currentRoom || getLocalRoom(cleanCode)
-  const activityData = determineActivity(
-    roomToUse,
-    participantId,
-    validFatias,
-    participantName,
-    participantEmoji
+  const brand = getActiveTenant()
+  const activities = detectEvents(room, participantId, validFatias, now).map(event =>
+    newActivity(me, event, brand, now)
   )
-
-  let fullActivity: RoomActivity | null = null
-  if (activityData) {
-    const actId = 'act_' + now
-    fullActivity = {
-      id: actId,
-      timestamp: now,
-      participantName,
-      participantEmoji,
-      text: activityData.text,
-    }
-    if (activityData.type) fullActivity.type = activityData.type
-    if (activityData.badge) fullActivity.badge = activityData.badge
-    if (activityData.participant2Name) fullActivity.participant2Name = activityData.participant2Name
-    if (activityData.participant2Emoji) fullActivity.participant2Emoji = activityData.participant2Emoji
-  }
+  const changes = { fatias: validFatias, updatedAt: now, ...nextStreak(me, validFatias - me.fatias, now) }
 
   if (isFirebaseConfigured && db) {
-    const updates: Record<string, unknown> = {
-      [`participants/${participantId}/fatias`]: validFatias,
-      [`participants/${participantId}/updatedAt`]: now,
-    }
-    if (fullActivity) {
-      updates[`activities/${fullActivity.id}`] = sanitizePayload(fullActivity)
-    }
-    await update(ref(db, `rooms/${cleanCode}`), sanitizePayload(updates))
+    const updates: Record<string, unknown> = {}
+    for (const [key, value] of Object.entries(changes)) updates[`participants/${participantId}/${key}`] = value
+    for (const activity of activities) updates[`activities/${activity.id}`] = activity
+    await update(ref(db, `rooms/${cleanCode}`), updates)
   } else {
-    const room = getLocalRoom(cleanCode)
-    if (room) {
-      if (!room.participants) room.participants = {}
-      if (room.participants[participantId]) {
-        room.participants[participantId].fatias = validFatias
-        room.participants[participantId].updatedAt = now
-      }
-      if (fullActivity) {
-        if (!room.activities) room.activities = {}
-        room.activities[fullActivity.id] = fullActivity
-      }
-      setLocalRoom(room)
-    }
+    const local = getLocalRoom(cleanCode)
+    if (!local?.participants?.[participantId]) return
+    Object.assign(local.participants[participantId], changes)
+    local.activities = { ...local.activities, ...Object.fromEntries(activities.map(a => [a.id, a])) }
+    setLocalRoom(local)
   }
 }
 
@@ -549,7 +325,7 @@ export function subscribeToRoom(
         onUpdate(null)
       }
     })
-    return () => off(roomRef, 'value', unsubscribe)
+    return unsubscribe
   } else {
     // Modo local / Fallback para testes
     const initial = getLocalRoom(cleanCode)
@@ -598,10 +374,10 @@ export function calculateRanking(room: Room): RankedParticipant[] {
   return list.map((p, index) => ({
     ...p,
     rank: index + 1,
-    calculation: calcular({
-      valorRodizio: room.valorRodizio,
-      fatias: p.fatias,
-    }),
+    calculation: calcular(
+      { valorRodizio: room.valorRodizio, fatias: p.fatias },
+      room.precoFatiaReferencia
+    ),
   }))
 }
 
@@ -642,14 +418,7 @@ export function calculateAwards(room: Room, brand?: TenantConfig): PodiumAward[]
   const itemPlural = brand?.item.plural || 'fatias'
   const itemSingular = brand?.item.singular || 'fatia'
   const unitGender = brand?.item.unitGender || 'a'
-  const estab =
-    brand?.establishmentType === 'pizzaria'
-      ? 'a pizzaria'
-      : brand?.establishmentType === 'churrascaria'
-      ? 'a churrascaria'
-      : brand?.establishmentType === 'hamburgueria'
-      ? 'a hamburgueria'
-      : 'o restaurante'
+  const estab = establishmentLabel(brand)
 
   const awards: PodiumAward[] = []
   const top1 = ranking[0]
@@ -812,14 +581,7 @@ export function generateWhatsAppShareText(
   const itemEmoji = brand?.item.emoji || '🍕'
   const appTitle = brand?.appName?.toUpperCase() || 'FATIA$'
   const itemPlural = brand?.item.plural || 'fatias'
-  const estab =
-    brand?.establishmentType === 'pizzaria'
-      ? 'a pizzaria'
-      : brand?.establishmentType === 'churrascaria'
-      ? 'a churrascaria'
-      : brand?.establishmentType === 'hamburgueria'
-      ? 'a hamburgueria'
-      : 'o restaurante'
+  const estab = establishmentLabel(brand)
 
   const lines: string[] = []
   lines.push(`${itemEmoji} *${appTitle} — RESULTADO DO RODÍZIO* 🏆`)
@@ -966,7 +728,7 @@ export function subscribeToRoomReactions(
         })
       }
     })
-    offFirebase = () => off(reactionsRef, 'value', unsub)
+    offFirebase = unsub
   }
 
   return () => {

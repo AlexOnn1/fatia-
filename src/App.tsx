@@ -1,328 +1,154 @@
-import { useState, useEffect } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import {
-  FaGithub,
-  FaLinkedinIn,
-  FaInstagram,
   FaEnvelope,
-  FaWhatsapp,
+  FaGithub,
   FaGlobe,
+  FaInstagram,
+  FaLinkedinIn,
   FaMapMarkerAlt,
+  FaLightbulb,
+  FaRegLightbulb,
+  FaVolumeMute,
+  FaVolumeUp,
+  FaWhatsapp,
 } from 'react-icons/fa'
-import type { Room, SocialLink } from './types'
-import {
-  subscribeToRoom,
-  getSavedParticipant,
-  clearParticipantSession,
-} from './services/roomService'
+import type { SocialLink } from './types'
+import { getSavedParticipant } from './services/session'
+import { isSoundMuted, toggleSound } from './services/soundEffects'
 import { BrandProvider, useBrand } from './context/BrandContext'
 import { SoloMode } from './components/SoloMode'
-import { RoomLobby } from './components/RoomLobby'
-import { RoomLive } from './components/RoomLive'
-import { BackgroundFallingItems } from './components/BackgroundFallingItems'
+import { Tablecloth } from './components/Tablecloth'
+import { appPath } from './utils/links'
 import { useWakeLock } from './utils/wakeLock'
+import ui from './components/ui.module.css'
 import s from './App.module.css'
 
-function renderSocialIcon(link: SocialLink) {
-  switch (link.type) {
-    case 'github':
-      return <FaGithub />
-    case 'linkedin':
-      return <FaLinkedinIn />
-    case 'instagram':
-      return <FaInstagram />
-    case 'whatsapp':
-      return <FaWhatsapp />
-    case 'website':
-      return <FaGlobe />
-    case 'maps':
-      return <FaMapMarkerAlt />
-    case 'email':
-    default:
-      return <FaEnvelope />
-  }
-}
+// O Firebase só é baixado por quem abre uma mesa.
+const loadRoom = () => import('./components/RoomMode')
+const RoomMode = lazy(() => loadRoom().then(m => ({ default: m.RoomMode })))
 
-function getSocialHoverColor(type: SocialLink['type']) {
-  switch (type) {
-    case 'github':
-      return '#f0f0f0'
-    case 'linkedin':
-      return '#0A66C2'
-    case 'instagram':
-      return '#E1306C'
-    case 'whatsapp':
-      return '#25D366'
-    case 'maps':
-      return '#EA4335'
-    case 'website':
-      return '#FFD166'
-    case 'email':
-    default:
-      return '#E63946'
-  }
+const SOCIAL_ICONS: Record<SocialLink['type'], typeof FaGlobe> = {
+  github: FaGithub,
+  linkedin: FaLinkedinIn,
+  instagram: FaInstagram,
+  whatsapp: FaWhatsapp,
+  website: FaGlobe,
+  maps: FaMapMarkerAlt,
+  email: FaEnvelope,
 }
 
 function AppContent() {
-  const {
-    brand,
-    userFinancialStatus,
-    cascadeTotalFatias,
-    cascadeGroupSize,
-    setCascadeTotalFatias,
-    setCascadeGroupSize,
-  } = useBrand()
-  const { isSupported: isWakeSupported, isActive: isWakeActive, toggleWakeLock } = useWakeLock()
-  const [appMode, setAppMode] = useState<'solo' | 'room'>('solo')
-  const [activeRoom, setActiveRoom] = useState<Room | null>(null)
-  const [currentParticipantId, setCurrentParticipantId] = useState<string | null>(null)
-  const [urlRoomCode, setUrlRoomCode] = useState<string>('')
+  const { brand, setCascadeTotalFatias, setCascadeGroupSize } = useBrand()
+  const wake = useWakeLock()
+  const [muted, setMuted] = useState(isSoundMuted)
+  const [mode, setMode] = useState<'solo' | 'room'>(() =>
+    new URLSearchParams(window.location.search).has('sala') || getSavedParticipant() ? 'room' : 'solo'
+  )
 
-  const dollarStatusClass =
-    userFinancialStatus === 'lucro'
-      ? s.dollarGreen
-      : userFinancialStatus === 'prejuizo'
-      ? s.dollarRed
-      : ''
-
-  // 1. Detectar parâmetro ?sala=XYZ na URL ou sessão salva
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search)
-    const salaParam = params.get('sala')
-
-    if (salaParam) {
-      setUrlRoomCode(salaParam.toUpperCase())
-      setAppMode('room')
-    } else {
-      // Verificar sessão anterior no localStorage
-      const saved = getSavedParticipant()
-      if (saved) {
-        setAppMode('room')
-        setCurrentParticipantId(saved.participantId)
-        // Tentativa de carregar a sala salva
-        const unsubscribe = subscribeToRoom(saved.roomCode, room => {
-          if (room && room.participants?.[saved.participantId]) {
-            setActiveRoom(room)
-          } else {
-            clearParticipantSession()
-            setActiveRoom(null)
-          }
-        })
-        return () => unsubscribe()
-      }
-    }
-  }, [])
-
-  // 2. Se estiver numa sala ativa, manter sincronização em tempo real
-  useEffect(() => {
-    if (!activeRoom?.code) return
-
-    const unsubscribe = subscribeToRoom(activeRoom.code, updatedRoom => {
-      if (updatedRoom) {
-        setActiveRoom(updatedRoom)
-      } else {
-        // Sala foi deletada ou não existe
-        setActiveRoom(null)
-        clearParticipantSession()
-      }
-    })
-
-    return () => unsubscribe()
-  }, [activeRoom?.code])
-
-  const handleRoomEntered = (room: Room, participantId: string) => {
-    setActiveRoom(room)
-    setCurrentParticipantId(participantId)
-    const newUrl = `${window.location.pathname}?sala=${room.code}`
-    window.history.replaceState(null, '', newUrl)
-  }
-
-  const handleLeaveRoom = () => {
-    clearParticipantSession()
-    setActiveRoom(null)
-    setCurrentParticipantId(null)
+  const changeMode = (next: 'solo' | 'room') => {
+    if (next === mode) return
     setCascadeTotalFatias(0)
     setCascadeGroupSize(1)
-    const newUrl = window.location.pathname
-    window.history.replaceState(null, '', newUrl)
+    if (next === 'solo') window.history.replaceState(null, '', appPath())
+    setMode(next)
   }
 
-  const handleModeChange = (mode: 'solo' | 'room') => {
-    setAppMode(mode)
-    if (mode === 'room' && !activeRoom) {
-      setCascadeTotalFatias(0)
-      setCascadeGroupSize(1)
-    }
-    if (mode === 'solo' && !activeRoom) {
-      const newUrl = window.location.pathname
-      window.history.replaceState(null, '', newUrl)
-    }
-  }
+  const price = brand.appName.endsWith('$')
 
   return (
     <>
-      <BackgroundFallingItems
-        totalFatias={cascadeTotalFatias}
-        groupSize={cascadeGroupSize}
-      />
-      <div className={s.root}>
-      {/* ── HEADER ── */}
+      <Tablecloth />
       <header className={s.header}>
-        <div className={s.logoLockup}>
+        <p className={s.wordmark}>
           {brand.logoImageUrl ? (
-            <img src={brand.logoImageUrl} alt={brand.appName} className={s.logoImg} />
+            <img src={brand.logoImageUrl} alt={brand.appName} />
+          ) : price ? (
+            <>
+              {brand.appName.slice(0, -1)}
+              <span>$</span>
+            </>
           ) : (
-            <span className={s.logoEmoji} aria-hidden>
-              {brand.logoEmoji}
-            </span>
+            brand.appName
           )}
-          <div className={s.logoText}>
-            <h1 className={s.wordmark}>
-              {brand.appName.endsWith('$') ? (
-                <>
-                  {brand.appName.slice(0, -1)}
-                  <span
-                    className={`${s.dollar} ${dollarStatusClass}`}
-                    title={
-                      userFinancialStatus === 'lucro'
-                        ? 'Lucro no Rodízio! 😎'
-                        : userFinancialStatus === 'prejuizo'
-                        ? 'No Prejuízo (coma mais!) 🍕'
-                        : 'Zero a zero / Inicial'
-                    }
-                  >
-                    $
-                  </span>
-                </>
-              ) : (
-                brand.appName
-              )}
-            </h1>
-            <p className={s.tagline}>{brand.tagline}</p>
-          </div>
-        </div>
-        <p className={s.slogan}>{brand.slogan}</p>
+        </p>
 
-        {/* ── BOTÃO WAKE LOCK (TELA SEMPRE ATIVA NO MOBILE) ── */}
-        {isWakeSupported && (
-          <div style={{ marginTop: '8px', marginBottom: '4px', display: 'flex', justifyContent: 'center' }}>
+        <nav className={s.modes} aria-label="Modo">
+          <button type="button" aria-pressed={mode === 'solo'} onClick={() => changeMode('solo')}>
+            Só eu
+          </button>
+          <button
+            type="button"
+            aria-pressed={mode === 'room'}
+            onClick={() => changeMode('room')}
+            onPointerEnter={loadRoom}
+          >
+            Com a mesa
+          </button>
+        </nav>
+
+        <div className={s.tools}>
+          <button
+            type="button"
+            onClick={() => setMuted(toggleSound())}
+            aria-pressed={!muted}
+            aria-label="Som"
+            title={muted ? 'Som desligado' : 'Som ligado'}
+          >
+            {muted ? <FaVolumeMute aria-hidden /> : <FaVolumeUp aria-hidden />}
+          </button>
+          {wake.isSupported && (
             <button
               type="button"
-              className={`${s.wakeLockToggle} ${isWakeActive ? s.wakeLockActive : ''}`}
-              onClick={toggleWakeLock}
-              title={
-                isWakeActive
-                  ? 'A tela do celular permanecerá ligada enquanto você come. Toque para desativar.'
-                  : 'Toque para evitar que a tela do celular apague enquanto você come.'
-              }
+              onClick={wake.toggleWakeLock}
+              aria-pressed={wake.isActive}
+              aria-label="Manter a tela acesa"
+              title={wake.isActive ? 'A tela vai ficar acesa' : 'Manter a tela acesa'}
             >
-              <span className={s.wakeLockIcon}>{isWakeActive ? '💡' : '💤'}</span>
-              <span className={s.wakeLockText}>
-                {isWakeActive ? 'Tela Sempre Ativa' : 'Manter Tela Ativa'}
-              </span>
-              <span className={`${s.wakeLockStatusDot} ${isWakeActive ? s.wakeLockDotActive : ''}`} />
+              {wake.isActive ? <FaLightbulb aria-hidden /> : <FaRegLightbulb aria-hidden />}
             </button>
-          </div>
-        )}
-
-        {/* ── SELETOR DE MODO: SOLO vs MODO GALERA ── */}
-        <div className={s.modeSelector}>
-          <button
-            type="button"
-            className={`${s.modeBtn} ${appMode === 'solo' ? s.modeBtnActive : ''}`}
-            onClick={() => handleModeChange('solo')}
-          >
-            {brand.item.emoji} Modo Solo
-          </button>
-          <button
-            type="button"
-            className={`${s.modeBtn} ${appMode === 'room' ? s.modeBtnActive : ''}`}
-            onClick={() => handleModeChange('room')}
-          >
-            🏆 Modo Galera (Sala Online)
-            {activeRoom && <span className={s.activeDot} />}
-          </button>
+          )}
         </div>
       </header>
 
-      {/* ── MAIN CONTENT ── */}
       <main className={s.main}>
-        {appMode === 'solo' ? (
+        {mode === 'solo' ? (
           <SoloMode />
-        ) : activeRoom && currentParticipantId ? (
-          <RoomLive
-            room={activeRoom}
-            currentParticipantId={currentParticipantId}
-            onLeaveRoom={handleLeaveRoom}
-          />
         ) : (
-          <RoomLobby initialCode={urlRoomCode} onRoomEntered={handleRoomEntered} />
+          <Suspense fallback={<p className={ui.title}>Arrumando a mesa…</p>}>
+            <RoomMode />
+          </Suspense>
         )}
       </main>
 
-      {/* ── FOOTER ── */}
       <footer className={s.footer}>
-        <div className={s.footerQuote}>
-          <p className={s.quote}>{brand.footer.quote}</p>
-        </div>
-        <p className={s.footerRef}>{brand.item.referenceNote}</p>
-
-        <div className={s.footerBar}>
-          {brand.footer.socialLinks && brand.footer.socialLinks.length > 0 && (
-            <div className={s.footerSocials}>
-              {brand.footer.socialLinks.map((link, idx) => (
-                <a
-                  key={idx}
-                  className={s.footerSocialLink}
-                  href={link.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={link.label || link.type}
-                  title={link.label || link.type}
-                  style={
-                    {
-                      '--social-hover': getSocialHoverColor(link.type),
-                    } as React.CSSProperties
-                  }
-                >
-                  {renderSocialIcon(link)}
-                </a>
-              ))}
-            </div>
+        <p>
+          {brand.item.referenceNote}
+          {brand.footer.showDevCredits && brand.footer.devUrl && (
+            <>
+              . Feito por{' '}
+              <a href={brand.footer.devUrl} target="_blank" rel="noopener noreferrer">
+                {brand.footer.devName}
+              </a>
+            </>
           )}
-
-          <div className={s.footerCopy}>
-            <p className={s.footerCopyText}>
-              © 2026{' '}
+        </p>
+        <div className={s.social}>
+          {brand.footer.socialLinks?.map(link => {
+            const Icon = SOCIAL_ICONS[link.type]
+            return (
               <a
-                href="https://alexon.dev"
+                key={link.type + link.url}
+                href={link.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className={s.devBrandLink}
-                title="Portfólio de alexon.dev"
+                aria-label={link.label || link.type}
               >
-                alexon.dev
+                <Icon aria-hidden />
               </a>
-              {brand.footer.establishmentName !== 'Fatia$' && (
-                <> • {brand.footer.establishmentName}</>
-              )}
-              . Todos os direitos reservados.
-            </p>
-            <p className={s.footerStack}>
-              Desenvolvido com <span>React</span> + <span>TypeScript</span> por{' '}
-              <a
-                href="https://alexon.dev"
-                target="_blank"
-                rel="noopener noreferrer"
-                className={s.devBrandLink}
-                title="Conheça alexon.dev"
-              >
-                alexon.dev 🚀
-              </a>
-            </p>
-          </div>
+            )
+          })}
         </div>
       </footer>
-    </div>
     </>
   )
 }

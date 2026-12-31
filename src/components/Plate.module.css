@@ -1,0 +1,89 @@
+.plate {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+}
+.svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.tap {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  -webkit-tap-highlight-color: transparent;
+}
+.tap .svg {
+  transition: transform 0.18s var(--saida);
+}
+.tap:active .svg {
+  transform: scale(0.985);
+}
+.seal {
+  animation: stamp 0.5s var(--mola) 0.12s backwards;
+}
+.seal circle {
+  fill: var(--queijo);
+}
+.seal circle + circle {
+  fill: none;
+  stroke: var(--tinta);
+  stroke-width: 2.5;
+}
+.seal text {
+  font: 25px var(--display);
+  fill: var(--tinta);
+  text-anchor: middle;
+}
+@keyframes stamp {
+  from {
+    transform: scale(1.7) rotate(14deg);
+    opacity: 0;
+  }
+}
+.food {
+  transform-origin: 200px 200px;
+  animation: serve 0.9s var(--saida) backwards;
+}
+/* A última fatia sai antes de a próxima pizza chegar. */
+.refill {
+  animation-delay: 0.22s;
+}
+@keyframes serve {
+  from {
+    transform: translateY(-60px) rotate(-70deg) scale(1.25);
+    opacity: 0;
+  }
+}
+.piece {
+  transform: translate(var(--x), var(--y));
+  transition:
+    transform 0.4s var(--saida),
+    opacity 0.28s ease 0.08s;
+}
+.gone {
+  transform: translate(var(--fx), var(--fy));
+  opacity: 0;
+  pointer-events: none;
+}
+.extra {
+  fill: var(--queijo);
+  stroke: var(--tinta);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  transform-origin: 200px 16px;
+  animation: pop 0.35s var(--mola) backwards;
+}
+@keyframes pop {
+  from {
+    transform: scale(0);
+  }
+}
+.center {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
