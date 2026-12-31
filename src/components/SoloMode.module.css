@@ -49,6 +49,8 @@
   gap: 0.4rem;
 }
 .plate {
+  display: grid;
+  gap: 0.9rem;
   width: min(100%, 50dvh);
   margin: 0 auto;
 }
@@ -131,7 +133,7 @@
   .plate {
     grid-area: plate;
     align-self: center;
-    width: min(100%, calc(100dvh - 14rem));
+    width: min(100%, calc(100dvh - 16.5rem));
   }
   .counter {
     display: block;

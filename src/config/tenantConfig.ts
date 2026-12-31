@@ -31,6 +31,7 @@ export const fatiaDefault: TenantConfig = {
     defaultReferencePrice: 8.5,
     referenceNote: 'Referência: fatia avulsa a R$ 8,50, mercado brasileiro em 2026',
     defaultRodizioPrice: 69.9,
+    whole: { singular: 'pizza', plural: 'pizzas', gender: 'a', size: 8 },
   },
   footer: {
     quote: '"Não é exagero se for no rodízio."',
@@ -83,6 +84,7 @@ export const bellaNapoli: TenantConfig = {
     defaultReferencePrice: 9.9,
     referenceNote: 'Ref.: fatia napolitana avulsa a R$ 9,90 no cardápio',
     defaultRodizioPrice: 79.9,
+    whole: { singular: 'pizza', plural: 'pizzas', gender: 'a', size: 8 },
   },
   footer: {
     quote: '"Tradição italiana na lenha, diversão na mesa."',
@@ -127,6 +129,7 @@ export const sushiMaster: TenantConfig = {
     defaultReferencePrice: 4.5,
     referenceNote: 'Ref.: peça de sushi avulsa a R$ 4,50 no à la carte',
     defaultRodizioPrice: 109.9,
+    whole: { singular: 'prato', plural: 'pratos', gender: 'o', size: 8 },
   },
   footer: {
     quote: '"O sushiman prepara, sua mesa devora."',
@@ -173,6 +176,7 @@ export const churrascariaPrime: TenantConfig = {
     defaultReferencePrice: 14.0,
     referenceNote: 'Ref.: corte nobre servido a R$ 14,00 no espeto corrido',
     defaultRodizioPrice: 129.9,
+    whole: { singular: 'prato', plural: 'pratos', gender: 'o', size: 6 },
   },
   footer: {
     quote: '"O espeto não para até o último guerreiro desistir."',
@@ -219,6 +223,7 @@ export const burgerFest: TenantConfig = {
     defaultReferencePrice: 12.0,
     referenceNote: 'Ref.: mini-burger artesanal a R$ 12,00 no cardápio',
     defaultRodizioPrice: 74.9,
+    whole: { singular: 'prato', plural: 'pratos', gender: 'o', size: 4 },
   },
   footer: {
     quote: '"Quantos burgers cabem antes do arrependimento?"',

@@ -8,6 +8,8 @@ export type FinancialStatus = 'neutral' | 'neutro' | 'prejuizo' | 'empate' | 'lu
 interface BrandContextType {
   brand: TenantConfig
   formatUnits: (count: number) => string
+  /** "2 pizzas e 3 fatias" */
+  formatWhole: (count: number) => string
   formatConsumed: (count: number) => string
   /** "a pizzaria", "o restaurante"... */
   estab: string
@@ -61,6 +63,17 @@ export function BrandProvider({ children }: { children: React.ReactNode }) {
     }
   }, [brand.item.singular, brand.item.plural])
 
+  const formatWhole = useMemo(() => {
+    const { singular, plural, gender, size } = brand.item.whole
+    return (count: number) => {
+      const whole = Math.floor(count / size)
+      const rest = count % size
+      if (whole === 0) return `${rest} de ${size} ${brand.item.plural} d${gender} primeir${gender} ${singular}`
+      const text = `${whole} ${whole === 1 ? singular : plural}`
+      return rest === 0 ? `${text} inteir${gender}${whole === 1 ? '' : 's'}` : `${text} e ${formatUnits(rest)}`
+    }
+  }, [brand.item, formatUnits])
+
   const formatConsumed = useMemo(() => {
     return (count: number) => {
       const isSingle = count === 1
@@ -74,6 +87,7 @@ export function BrandProvider({ children }: { children: React.ReactNode }) {
     () => ({
       brand,
       formatUnits,
+      formatWhole,
       formatConsumed,
       estab: establishmentLabel(brand),
       setTenantId,
@@ -84,7 +98,7 @@ export function BrandProvider({ children }: { children: React.ReactNode }) {
       cascadeGroupSize,
       setCascadeGroupSize,
     }),
-    [brand, formatUnits, formatConsumed, userFinancialStatus, cascadeTotalFatias, cascadeGroupSize]
+    [brand, formatUnits, formatWhole, formatConsumed, userFinancialStatus, cascadeTotalFatias, cascadeGroupSize]
   )
 
   return <BrandContext.Provider value={value}>{children}</BrandContext.Provider>

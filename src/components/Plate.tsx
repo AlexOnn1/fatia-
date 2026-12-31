@@ -76,12 +76,13 @@ interface PlateProps {
   className?: string
 }
 
-/** O prato é o placar: a comida tem um pedaço para cada unidade que falta para o rodízio se pagar. */
+/** A pizza sai fatia por fatia e, quando acaba, chega outra. O selo entra quando o rodízio se paga. */
 export function Plate({ goal, eaten, onEat, children, className = '' }: PlateProps) {
   const { brand } = useBrand()
   const uid = useId().replace(/:/g, '')
   const isPizza = brand.item.emoji === '🍕'
-  const { pieces, gone } = platePieces(goal, eaten)
+  const pieces = brand.item.whole.size
+  const { whole, gone } = platePieces(eaten, pieces)
   const paid = goal !== null && eaten >= goal
   const extras = paid ? Math.min(eaten - goal, 36) : 0
 
@@ -89,11 +90,7 @@ export function Plate({ goal, eaten, onEat, children, className = '' }: PlatePro
     () =>
       Array.from({ length: pieces }, (_, i) => {
         const mid = ((i + 0.5) / pieces) * Math.PI * 2 - Math.PI / 2
-        return {
-          d: wedgePath(i, pieces, C, C, 180),
-          cover: wedgePath(i, pieces, C, C, 125),
-          x: Math.cos(mid), y: Math.sin(mid),
-        }
+        return { d: wedgePath(i, pieces, C, C, 180), x: Math.cos(mid), y: Math.sin(mid) }
       }),
     [pieces]
   )
@@ -107,19 +104,8 @@ export function Plate({ goal, eaten, onEat, children, className = '' }: PlatePro
       <circle cx={C} cy={C} r="146" fill="rgb(43 20 24 / .045)" />
       <circle cx={C} cy="202" r="143" fill="var(--prato)" />
 
-      {!children && goal !== null && (
-        <g className={paid ? s.stampPaid : isPizza ? undefined : s.faint} style={{ transformOrigin: '200px 200px' }}>
-          <text x={C} y="196" className={s.painted}>
-            Tá
-          </text>
-          <text x={C} y="262" className={s.painted}>
-            pago!
-          </text>
-        </g>
-      )}
-
       {!children && isPizza && (
-        <g className={s.food}>
+        <g key={whole} className={`${s.food} ${whole > 0 ? s.refill : ''}`}>
           <defs>
             <g id={`${uid}art`}>
               <PizzaArt />
@@ -130,11 +116,9 @@ export function Plate({ goal, eaten, onEat, children, className = '' }: PlatePro
               </clipPath>
             ))}
           </defs>
-          {/* Tampa a frase nos vãos entre as fatias que ainda estão no prato. */}
-          {wedges.map((w, i) => (i < gone ? null : <path key={i} d={w.cover} fill="var(--prato)" />))}
           {wedges.map((w, i) => (
             <g
-              key={`${pieces}-${i}`}
+              key={i}
               className={`${s.piece} ${i < gone ? s.gone : ''}`}
               style={
                 {
@@ -154,7 +138,7 @@ export function Plate({ goal, eaten, onEat, children, className = '' }: PlatePro
       )}
 
       {!children && !isPizza && (
-        <g className={s.food}>
+        <g key={whole} className={`${s.food} ${whole > 0 ? s.refill : ''}`}>
           {Array.from({ length: pieces }, (_, i) => {
             const r = 132 * Math.sqrt((i + 0.4) / pieces)
             const a = i * GOLDEN
@@ -164,7 +148,7 @@ export function Plate({ goal, eaten, onEat, children, className = '' }: PlatePro
             const eatenPiece = pieces - 1 - i < gone
             return (
               <g
-                key={`${pieces}-${i}`}
+                key={i}
                 className={`${s.piece} ${eatenPiece ? s.gone : ''}`}
                 style={
                   {
@@ -197,6 +181,17 @@ export function Plate({ goal, eaten, onEat, children, className = '' }: PlatePro
             <path className={s.extra} d="M192 5.500h16l-8 20Z" />
           </g>
         ))}
+
+      {!children && paid && (
+        <g transform="translate(326 330) rotate(-12)">
+          <g className={s.seal}>
+            <circle r="60" />
+            <circle r="53" />
+            <text y="-3">Tá</text>
+            <text y="24">pago!</text>
+          </g>
+        </g>
+      )}
     </svg>
   )
 

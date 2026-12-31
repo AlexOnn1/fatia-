@@ -1,13 +1,6 @@
-export const MAX_PIECES = 40
-const DEFAULT_PIECES = 8
-
-/** Em quantos pedaços a comida é cortada e quantos já saíram do prato. */
-export function platePieces(goal: number | null, eaten: number): { pieces: number; gone: number } {
-  if (!goal || goal < 1) return { pieces: DEFAULT_PIECES, gone: Math.min(eaten, DEFAULT_PIECES) }
-  const pieces = Math.min(goal, MAX_PIECES)
-  if (eaten >= goal) return { pieces, gone: pieces }
-  // Com metas acima do limite, um pedaço vale mais de uma unidade; o último só sai no empate.
-  return { pieces, gone: Math.min(pieces - 1, Math.floor((eaten / goal) * pieces)) }
+/** Porções inteiras já comidas e quantos pedaços saíram da que está no prato agora. */
+export function platePieces(eaten: number, size: number): { whole: number; gone: number } {
+  return { whole: Math.floor(eaten / size), gone: eaten % size }
 }
 
 /** Fatia de um círculo, a partir do topo, no sentido horário. */

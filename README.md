@@ -8,7 +8,7 @@ O rodízio se pagou? Conte as fatias, veja a hora em que a conta vira e dispute 
 
 ## Como funciona
 
-**O prato é o placar.** A pizza é cortada em uma fatia para cada uma que falta até o rodízio se pagar. A cada fatia comida, aparece mais do recado pintado no fundo do prato. No empate, a toalha vira de vermelha para verde, como o cartão de "sim" e "não" do rodízio. O que passar disso vira marca de lucro na borda.
+**O prato é o placar.** A pizza tem 8 fatias. Quando a última sai, chega outra, e um contador guarda quantas pizzas já foram. No empate, o prato ganha o selo "Tá pago!" e a toalha vira de vermelha para verde, como o cartão de "sim" e "não" do rodízio. O que passar disso vira marca de lucro na borda.
 
 **Só eu.** Informe o que pagou e conte. A comanda mostra o consumido a preço de cardápio, o custo por fatia e o saldo. O preço da fatia avulsa é editável, e a conta fica guardada por 12 horas no aparelho.
 

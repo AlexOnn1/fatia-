@@ -26,7 +26,7 @@ export interface GameEvent {
 }
 
 const MARKS = [10, 15, 20, 25, 30, 40, 50]
-const TABLE_MARKS = [25, 50, 75, 100, 150, 200]
+const TABLE_MARKS = [25, 50, 75, 100, 150, 200, 300, 400, 500, 750, 1000]
 const STREAKS = [3, 5, 8]
 const RUNAWAY = 5
 
@@ -119,13 +119,15 @@ export function detectEvents(room: Room, id: string, after: number, now: number)
     .slice(0, 2)
 }
 
-const EVERYONE: GameEventKind[] = ['tablePaid', 'firstPaid', 'lead', 'mark', 'tableMark']
-const PRIVATE: GameEventKind[] = ['tie', 'pass', 'runaway', 'paid', 'streak']
+const EVERYONE: GameEventKind[] = ['tablePaid', 'firstPaid', 'lead', 'tableMark']
+const PRIVATE: GameEventKind[] = ['mark', 'tie', 'pass', 'runaway', 'paid', 'streak']
 
 /** Grandes lances aparecem para a mesa toda; os demais, só para quem está neles. */
 export function isAnnounced(activity: RoomActivity, viewerId: string): boolean {
   if (!activity.kind) return false
   if (EVERYONE.includes(activity.kind)) return true
+  // Com muita gente, as primeiras marcas pessoais viriam em fila. Só as grandes param a mesa.
+  if (activity.kind === 'mark' && (activity.value ?? 0) >= 20) return true
   return (
     PRIVATE.includes(activity.kind) &&
     (activity.participantId === viewerId || activity.participant2Id === viewerId)

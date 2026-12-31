@@ -22,6 +22,7 @@ import { Counter } from './Counter'
 import { LiveReactions } from './LiveReactions'
 import { Modal } from './Modal'
 import { Plate } from './Plate'
+import { WholeCount } from './WholeCount'
 import { PodiumModal } from './PodiumModal'
 import { QrCodeModal } from './QrCodeModal'
 import ui from './ui.module.css'
@@ -45,6 +46,7 @@ export function RoomLive({ room, currentParticipantId, onLeaveRoom }: RoomLivePr
     brand,
     estab,
     formatUnits,
+    formatWhole,
     setUserFinancialStatus,
     setCascadeTotalFatias,
     setCascadeGroupSize,
@@ -224,6 +226,7 @@ export function RoomLive({ room, currentParticipantId, onLeaveRoom }: RoomLivePr
             onEat={finished ? undefined : () => setFatias(myFatias + 1)}
             className={s.plate}
           />
+          <WholeCount eaten={myFatias} />
         </section>
 
         <div className={s.counter}>
@@ -250,6 +253,7 @@ export function RoomLive({ room, currentParticipantId, onLeaveRoom }: RoomLivePr
         <ol
           ref={listRef}
           className={s.list}
+          data-crowd={ranking.length > 8}
           style={{ '--goal': `${(goal / scale) * 100}%`, '--unit': `${100 / scale}cqw` } as React.CSSProperties}
         >
           {ranking.map(p => {
@@ -286,7 +290,13 @@ export function RoomLive({ room, currentParticipantId, onLeaveRoom }: RoomLivePr
         </ol>
 
         <p className={s.sum}>
-          A mesa comeu <b>{formatUnits(summary.totalFatias)}</b>, média de{' '}
+          A mesa comeu <b>{formatUnits(summary.totalFatias)}</b>
+          {summary.totalFatias >= brand.item.whole.size && (
+            <>
+              , o equivalente a <b>{formatWhole(summary.totalFatias)}</b>
+            </>
+          )}
+          . Média de{' '}
           {String(summary.mediaFatias).replace('.', ',')} por pessoa.{' '}
           {summary.lucroMesa >= 0 ? (
             <>

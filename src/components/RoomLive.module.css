@@ -88,7 +88,7 @@
 }
 .row {
   display: grid;
-  grid-template: 'rank avatar who count' auto 'rank avatar track money' auto / 1.3rem 52px 1fr auto;
+  grid-template: 'rank avatar who count' auto 'rank avatar track money' auto / var(--rank, 1.3rem) 52px 1fr auto;
   align-items: center;
   gap: 0 0.6rem;
   padding: 0.35rem 0;
@@ -319,7 +319,7 @@
     font-size: clamp(3.25rem, 4.8vw, 5.5rem);
   }
   .plate {
-    width: min(100%, max(20rem, calc(100dvh - 32.5rem)));
+    width: min(100%, max(20rem, calc(100dvh - 35.5rem)));
   }
   .counter {
     display: grid;
@@ -333,7 +333,7 @@
   }
   .row {
     padding: 0.55rem 0;
-    grid-template-columns: 1.6rem 64px 1fr auto;
+    grid-template-columns: var(--rank, 1.6rem) 64px 1fr auto;
   }
   .avatar {
     width: 64px;
@@ -367,4 +367,23 @@
     margin-left: 0.2rem;
     padding: 0 0.25rem;
   }
+}
+
+/* Mesa cheia: linhas mais baixas para caber mais gente, sem esconder ninguém. */
+.list[data-crowd='true'] {
+  --rank: 2.1rem;
+}
+.list[data-crowd='true'] .row {
+  grid-template-columns: var(--rank) 40px 1fr auto;
+  padding: 0.2rem 0;
+}
+.list[data-crowd='true'] .avatar {
+  width: 40px;
+  height: 40px;
+}
+.list[data-crowd='true'] .track {
+  height: 14px;
+}
+.list[data-crowd='true'] .count {
+  font-size: 1.4rem;
 }

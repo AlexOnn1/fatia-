@@ -7,6 +7,7 @@ import { loadSolo, saveSolo, type SoloState } from '../services/soloStorage'
 import { Counter } from './Counter'
 import { MoneyInput } from './Money'
 import { Plate } from './Plate'
+import { WholeCount } from './WholeCount'
 import ui from './ui.module.css'
 import s from './SoloMode.module.css'
 
@@ -98,7 +99,10 @@ export function SoloMode() {
         <p className={ui.lead}>{lead}</p>
       </div>
 
-      <Plate goal={goal} eaten={state.fatias} onEat={() => setFatias(state.fatias + 1)} className={s.plate} />
+      <div className={s.plate}>
+        <Plate goal={goal} eaten={state.fatias} onEat={() => setFatias(state.fatias + 1)} />
+        <WholeCount eaten={state.fatias} />
+      </div>
 
       <div className={s.counter}>
         <Counter value={state.fatias} onChange={setFatias} />
@@ -118,12 +122,14 @@ export function SoloMode() {
             <dt>Cada {brand.item.singular} saiu por</dt>
             <dd>{calc.porFatia !== null ? formatBRL(calc.porFatia) : 'ainda não dá'}</dd>
           </div>
-          <div className={s.total}>
-            <dt>{paid ? 'Seu lucro' : 'Falta comer'}</dt>
-            <dd className={paid ? ui.good : ui.bad}>
-              {calc.lucro !== null ? headlineBRL(Math.abs(calc.lucro)) : headlineBRL(0)}
-            </dd>
-          </div>
+          {calc.lucro !== null && (
+            <div className={s.total}>
+              <dt>{paid ? 'Seu lucro' : 'Falta comer'}</dt>
+              <dd className={paid ? ui.good : ui.bad}>
+                {headlineBRL(Math.abs(calc.lucro))}
+              </dd>
+            </div>
+          )}
         </dl>
         <div className={s.foot}>
           <label htmlFor="referencia">

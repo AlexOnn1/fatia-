@@ -36,14 +36,10 @@ describe('valores em reais', () => {
 })
 
 describe('prato', () => {
-  it('tem uma fatia por unidade até o empate', () => {
-    expect(platePieces(9, 0)).toEqual({ pieces: 9, gone: 0 })
-    expect(platePieces(9, 4)).toEqual({ pieces: 9, gone: 4 })
-    expect(platePieces(9, 14)).toEqual({ pieces: 9, gone: 9 })
-  })
-  it('só esvazia no empate, mesmo com metas acima do limite de pedaços', () => {
-    expect(platePieces(90, 89).gone).toBe(39)
-    expect(platePieces(90, 90).gone).toBe(40)
+  it('troca a pizza a cada 8 fatias e conta as inteiras', () => {
+    expect(platePieces(7, 8)).toEqual({ whole: 0, gone: 7 })
+    expect(platePieces(8, 8)).toEqual({ whole: 1, gone: 0 })
+    expect(platePieces(19, 8)).toEqual({ whole: 2, gone: 3 })
   })
   it('corta a pizza inteira quando a meta é uma fatia', () => {
     expect(wedgePath(0, 1, 200, 200, 180)).not.toContain('NaN')
@@ -54,6 +50,12 @@ describe('mesa', () => {
   const open = () =>
     createRoom({ hostName: 'Alex', emoji: 'avatar_02', roomName: 'Sexta', valorRodizio: 100, precoFatiaReferencia: 20 })
 
+  it('aceita quantas pessoas chegarem', async () => {
+    const { room } = await open()
+    for (let i = 0; i < 40; i++) await joinRoom({ roomCode: room.code, participantName: `P${i}`, emoji: 'avatar_01' })
+    const full = await getRoom(room.code)
+    expect(calculateRanking(full!)).toHaveLength(41)
+  })
   it('calcula o empate com o preço de referência da sala', async () => {
     const { room } = await open()
     expect(calculateRanking(room)[0].calculation.fatiasParaEmpatar).toBe(5)

@@ -21,22 +21,35 @@
 .tap:active .svg {
   transform: scale(0.985);
 }
-.painted {
-  font: 74px var(--display);
-  fill: var(--pago);
-  text-anchor: middle;
-}
-.stampPaid {
+.seal {
   animation: stamp 0.5s var(--mola) 0.12s backwards;
+}
+.seal circle {
+  fill: var(--queijo);
+}
+.seal circle + circle {
+  fill: none;
+  stroke: var(--tinta);
+  stroke-width: 2.5;
+}
+.seal text {
+  font: 29px var(--display);
+  fill: var(--tinta);
+  text-anchor: middle;
 }
 @keyframes stamp {
   from {
-    transform: scale(0.6) rotate(-8deg);
+    transform: scale(1.7) rotate(14deg);
+    opacity: 0;
   }
 }
 .food {
   transform-origin: 200px 200px;
   animation: serve 0.9s var(--saida) backwards;
+}
+/* A última fatia sai antes de a próxima pizza chegar. */
+.refill {
+  animation-delay: 0.22s;
 }
 @keyframes serve {
   from {
@@ -73,8 +86,4 @@
   inset: 0;
   display: grid;
   place-items: center;
-}
-/* Comida solta não cobre o prato todo, então a frase só ganha cor no empate. */
-.faint {
-  opacity: 0.1;
 }

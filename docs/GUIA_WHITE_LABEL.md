@@ -63,6 +63,7 @@ export const minhaPizzaria: TenantConfig = {
     defaultReferencePrice: 9.50, // Preço médio da fatia avulsa no cardápio
     referenceNote: 'Ref.: fatia avulsa a R$ 9,50 no cardápio tradicional',
     defaultRodizioPrice: 79.90,  // Preço padrão do rodízio por pessoa
+    whole: { singular: 'pizza', plural: 'pizzas', gender: 'a', size: 8 }, // A porção que vem no prato e se repõe
   },
 
   // Rodapé e Redes Sociais do Restaurante

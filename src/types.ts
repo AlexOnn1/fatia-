@@ -101,6 +101,8 @@ export interface ItemConfig {
   defaultReferencePrice: number
   referenceNote: string
   defaultRodizioPrice: number
+  /** A porção que vem no prato: uma pizza tem 8 fatias. */
+  whole: { singular: string; plural: string; gender: 'a' | 'o'; size: number }
 }
 
 export interface SocialLink {
