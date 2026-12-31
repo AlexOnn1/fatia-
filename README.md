@@ -45,6 +45,14 @@ O app conta com suporte nativo ao **Firebase Realtime Database** para sincroniza
    VITE_FIREBASE_APP_ID=seu-app-id
    ```
 
+4. Em **Realtime Database > Regras**, cole o conteúdo de [`database.rules.json`](database.rules.json) e publique.
+
+As regras deixam cada mesa acessível só pelo código, impedem listar, apagar ou sobrescrever salas e recusam dados fora do formato. Como o app não tem login, quem tem o código ainda pode alterar a contagem de outra pessoa da mesma mesa. Para conferir as regras em um emulador (precisa de Java), sem tocar no banco real:
+
+```bash
+npx firebase-tools emulators:exec --only database --project demo-fatia "node tests/regras.mjs"
+```
+
 > 💡 **Modo Local / Sem Firebase**: Se você não configurar o `.env`, o aplicativo funciona automaticamente no modo local com sincronização multi-aba via `BroadcastChannel` e `localStorage`, ideal para testar no mesmo computador.
 
 ---
