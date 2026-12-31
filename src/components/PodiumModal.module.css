@@ -1,0 +1,123 @@
+.podium {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  padding: 0 var(--margem) 2rem;
+  border: 0;
+  background: var(--queijo);
+  color: var(--tinta);
+  overflow: hidden auto;
+}
+.podium[open] {
+  animation: cover 0.5s var(--saida);
+}
+@keyframes cover {
+  from {
+    transform: translateY(100%);
+  }
+}
+.confetti {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.bar {
+  display: flex;
+  align-items: center;
+  padding: 0.8rem 0;
+}
+.bar p {
+  flex: 1;
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bar > button:last-child {
+  margin: 0 -0.5rem 0 0.25rem;
+}
+.scene {
+  display: grid;
+  align-content: space-between;
+  gap: 1.5rem;
+  max-width: 44rem;
+  min-height: min(calc(100dvh - 7rem), 40rem);
+  margin: 0 auto;
+}
+.scene h2 {
+  min-height: 2em;
+}
+.after {
+  display: grid;
+  gap: 1.5rem;
+  max-width: 44rem;
+  margin: 1.75rem auto 0;
+}
+.share {
+  display: grid;
+  gap: 0.75rem;
+}
+.verdict {
+  font-size: 1.3rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.minor {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem 1rem;
+}
+.awards ul {
+  margin-top: 0.5rem;
+  list-style: none;
+}
+.awards li {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.65rem 0;
+}
+.awards li + li {
+  border-top: 2px dotted rgb(43 20 24 / 0.3);
+}
+.avatar {
+  flex: none;
+  width: 56px;
+  height: 56px;
+}
+
+@media (min-width: 1100px) {
+  .podium:has([data-done='true']) {
+    display: grid;
+    grid-template: 'bar bar' auto 'scene after' 1fr / minmax(0, 1.15fr) minmax(24rem, 34rem);
+    column-gap: clamp(2rem, 5vw, 6rem);
+  }
+  .podium:not([open]) {
+    display: none;
+  }
+  .bar {
+    grid-area: bar;
+  }
+  .scene {
+    grid-area: scene;
+    width: 100%;
+    max-width: 56rem;
+    min-height: min(calc(100dvh - 9rem), 50rem);
+    align-self: center;
+  }
+  .scene h2 {
+    font-size: clamp(3.5rem, 5.5vw, 6.5rem);
+  }
+  .after {
+    grid-area: after;
+    align-self: center;
+    margin: 0;
+  }
+}

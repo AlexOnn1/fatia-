@@ -1,4 +1,4 @@
-import { ref, set, get, update, onValue, off } from 'firebase/database'
+import { ref, set, get, update, onValue, onDisconnect } from 'firebase/database'
 import { db, isFirebaseConfigured } from './firebase'
 import type {
   Room,
@@ -9,11 +9,11 @@ import type {
   RoomActivity,
   TenantConfig,
 } from '../types'
-import { calcular, PRECO_FATIA_REFERENCIA } from '../utils'
+import { calcular, establishmentLabel, PRECO_FATIA_REFERENCIA } from '../utils'
 import { getAvatarEmoji } from '../avatars'
+import { saveParticipantSession } from './session'
 
 const ROOM_STORAGE_KEY_PREFIX = 'fatia_room_'
-const PARTICIPANT_STORAGE_KEY = 'fatia_current_participant'
 
 // Gerar código fácil de digitar no celular
 export function generateRoomCode(): string {
@@ -23,34 +23,6 @@ export function generateRoomCode(): string {
     code += chars.charAt(Math.floor(Math.random() * chars.length))
   }
   return code
-}
-
-export function getSavedParticipant(): { roomCode: string; participantId: string } | null {
-  try {
-    const raw = localStorage.getItem(PARTICIPANT_STORAGE_KEY)
-    return raw ? JSON.parse(raw) : null
-  } catch {
-    return null
-  }
-}
-
-export function saveParticipantSession(roomCode: string, participantId: string) {
-  try {
-    localStorage.setItem(
-      PARTICIPANT_STORAGE_KEY,
-      JSON.stringify({ roomCode, participantId })
-    )
-  } catch {
-    // ignore storage errors
-  }
-}
-
-export function clearParticipantSession() {
-  try {
-    localStorage.removeItem(PARTICIPANT_STORAGE_KEY)
-  } catch {
-    // ignore
-  }
 }
 
 // ── LOCAL STORAGE / BROADCAST CHANNEL FALLBACK ENGINE ────────
@@ -152,6 +124,63 @@ export async function createRoom({
   return { room: newRoom, participantId }
 }
 
+export async function getRoom(roomCode: string): Promise<Room | null> {
+  if (isFirebaseConfigured && db) {
+    const snapshot = await get(ref(db, `rooms/${roomCode}`))
+    return snapshot.exists() ? (snapshot.val() as Room) : null
+  }
+  return getLocalRoom(roomCode)
+}
+
+/** Volta para um lugar que já existe na sala, com a contagem que estava lá. */
+export async function resumeSeat(
+  roomCode: string,
+  participantId: string
+): Promise<{ room: Room; participantId: string }> {
+  const room = await getRoom(roomCode)
+  const participant = room?.participants?.[participantId]
+  if (!room || !participant) throw new Error('Esse lugar não existe mais. Entre como uma pessoa nova.')
+
+  const now = Date.now()
+  const activity: RoomActivity = {
+    id: 'act_' + now,
+    timestamp: now,
+    participantName: participant.name,
+    participantEmoji: participant.emoji,
+    text: 'voltou pra mesa! 🍽️',
+    type: 'join',
+  }
+  room.activities = { ...room.activities, [activity.id]: activity }
+  if (isFirebaseConfigured && db) {
+    await set(ref(db, `rooms/${roomCode}/activities/${activity.id}`), activity)
+  } else {
+    setLocalRoom(room)
+  }
+
+  saveParticipantSession(roomCode, participantId)
+  return { room, participantId }
+}
+
+/** Marca quem está com a mesa aberta. O próprio servidor apaga a marca se a conexão cair. */
+export function trackPresence(roomCode: string, participantId: string): () => void {
+  if (!isFirebaseConfigured || !db) return () => {}
+  const online = ref(db, `rooms/${roomCode}/participants/${participantId}/online`)
+  const connection = ref(db, '.info/connected')
+  const ignore = (err: unknown) => console.warn('Presença indisponível:', err)
+  const unsubscribe = onValue(connection, snapshot => {
+    if (snapshot.val() !== true) return
+    onDisconnect(online)
+      .set(false)
+      .then(() => set(online, true))
+      .catch(ignore)
+  })
+  return () => {
+    unsubscribe()
+    onDisconnect(online).cancel().catch(ignore)
+    set(online, false).catch(ignore)
+  }
+}
+
 export async function joinRoom({
   roomCode,
   participantName,
@@ -162,24 +191,13 @@ export async function joinRoom({
   emoji: string
 }): Promise<{ room: Room; participantId: string }> {
   const cleanCode = roomCode.replace(/\s+/g, '').toUpperCase()
-  let room: Room | null = null
-
-  if (isFirebaseConfigured && db) {
-    const snapshot = await get(ref(db, `rooms/${cleanCode}`))
-    if (snapshot.exists()) {
-      room = snapshot.val() as Room
-    }
-  } else {
-    room = getLocalRoom(cleanCode)
-  }
+  const room = await getRoom(cleanCode)
 
   if (!room) {
     if (!isFirebaseConfigured) {
-      throw new Error(
-        'Sala não encontrada. Como o Firebase ainda não foi configurado no arquivo .env, as salas só funcionam na mesma janela do navegador. Para conectar celulares ou dispositivos diferentes, configure o Firebase!'
-      )
+      throw new Error('Mesa não encontrada. Sem banco configurado, ela só existe no navegador que a abriu.')
     }
-    throw new Error('Sala não encontrada. Verifique o código e tente novamente.')
+    throw new Error('Nenhuma mesa com esse código. Confira com quem abriu.')
   }
 
   const participantId = 'p_' + Math.random().toString(36).substring(2, 9)
@@ -549,7 +567,7 @@ export function subscribeToRoom(
         onUpdate(null)
       }
     })
-    return () => off(roomRef, 'value', unsubscribe)
+    return unsubscribe
   } else {
     // Modo local / Fallback para testes
     const initial = getLocalRoom(cleanCode)
@@ -598,10 +616,10 @@ export function calculateRanking(room: Room): RankedParticipant[] {
   return list.map((p, index) => ({
     ...p,
     rank: index + 1,
-    calculation: calcular({
-      valorRodizio: room.valorRodizio,
-      fatias: p.fatias,
-    }),
+    calculation: calcular(
+      { valorRodizio: room.valorRodizio, fatias: p.fatias },
+      room.precoFatiaReferencia
+    ),
   }))
 }
 
@@ -642,14 +660,7 @@ export function calculateAwards(room: Room, brand?: TenantConfig): PodiumAward[]
   const itemPlural = brand?.item.plural || 'fatias'
   const itemSingular = brand?.item.singular || 'fatia'
   const unitGender = brand?.item.unitGender || 'a'
-  const estab =
-    brand?.establishmentType === 'pizzaria'
-      ? 'a pizzaria'
-      : brand?.establishmentType === 'churrascaria'
-      ? 'a churrascaria'
-      : brand?.establishmentType === 'hamburgueria'
-      ? 'a hamburgueria'
-      : 'o restaurante'
+  const estab = establishmentLabel(brand)
 
   const awards: PodiumAward[] = []
   const top1 = ranking[0]
@@ -812,14 +823,7 @@ export function generateWhatsAppShareText(
   const itemEmoji = brand?.item.emoji || '🍕'
   const appTitle = brand?.appName?.toUpperCase() || 'FATIA$'
   const itemPlural = brand?.item.plural || 'fatias'
-  const estab =
-    brand?.establishmentType === 'pizzaria'
-      ? 'a pizzaria'
-      : brand?.establishmentType === 'churrascaria'
-      ? 'a churrascaria'
-      : brand?.establishmentType === 'hamburgueria'
-      ? 'a hamburgueria'
-      : 'o restaurante'
+  const estab = establishmentLabel(brand)
 
   const lines: string[] = []
   lines.push(`${itemEmoji} *${appTitle} — RESULTADO DO RODÍZIO* 🏆`)
@@ -966,7 +970,7 @@ export function subscribeToRoomReactions(
         })
       }
     })
-    offFirebase = () => off(reactionsRef, 'value', unsub)
+    offFirebase = unsub
   }
 
   return () => {

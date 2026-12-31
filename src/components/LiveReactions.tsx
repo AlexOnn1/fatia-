@@ -5,7 +5,7 @@ import {
   type LiveReaction,
 } from '../services/roomService'
 import { triggerHaptic } from '../utils/haptics'
-import s from '../App.module.css'
+import s from './LiveReactions.module.css'
 
 interface FloatingItem {
   id: string
@@ -66,12 +66,11 @@ export function LiveReactions({ roomCode, senderName, isFinished }: LiveReaction
 
   return (
     <>
-      {/* ── CAMADA DE EMOJIS FLUTUANTES (ESTILO INSTAGRAM LIVE / KAHOOT) ── */}
-      <div className={s.reactionsOverlay} aria-hidden="true">
+      <div className={s.overlay} aria-hidden="true">
         {floatingItems.map(item => (
           <div
             key={item.id}
-            className={s.floatingEmojiItem}
+            className={s.item}
             style={
               {
                 left: `${item.left}%`,
@@ -80,32 +79,21 @@ export function LiveReactions({ roomCode, senderName, isFinished }: LiveReaction
               } as React.CSSProperties
             }
           >
-            <span className={s.floatingEmojiText}>{item.emoji}</span>
+            <span>{item.emoji}</span>
             {item.senderName && item.senderName !== senderName && (
-              <span className={s.floatingEmojiSender}>{item.senderName}</span>
+              <span className={s.sender}>{item.senderName}</span>
             )}
           </div>
         ))}
       </div>
 
-      {/* ── DOCK DE REAÇÕES RÁPIDAS ── */}
       {!isFinished && (
-        <div className={s.reactionDockContainer}>
-          <div className={s.reactionDock}>
-            <span className={s.reactionDockLabel}>Reagir:</span>
-            {REACTION_EMOJIS.map(emoji => (
-              <button
-                key={emoji}
-                type="button"
-                className={s.reactionBtn}
-                onClick={() => handleSendEmoji(emoji)}
-                title={`Enviar reação ${emoji} para a mesa`}
-                aria-label={`Reagir com ${emoji}`}
-              >
-                {emoji}
-              </button>
-            ))}
-          </div>
+        <div className={s.dock} role="group" aria-label="Reagir para a mesa">
+          {REACTION_EMOJIS.map(emoji => (
+            <button key={emoji} type="button" onClick={() => handleSendEmoji(emoji)} aria-label={`Reagir com ${emoji}`}>
+              {emoji}
+            </button>
+          ))}
         </div>
       )}
     </>

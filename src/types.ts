@@ -19,6 +19,8 @@ export interface Participant {
   isHost: boolean
   joinedAt: number
   updatedAt: number
+  /** Presença ao vivo. Ausente em salas antigas e no modo local. */
+  online?: boolean
 }
 
 export interface Room {

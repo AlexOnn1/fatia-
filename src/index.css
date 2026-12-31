@@ -1,79 +1,105 @@
-*, *::before, *::after {
+@font-face {
+  font-family: 'Shrikhand';
+  src: url('./assets/fonts/shrikhand.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Gabarito';
+  src: url('./assets/fonts/gabarito.woff2') format('woff2');
+  font-weight: 400 900;
+  font-display: swap;
+}
+
+*,
+*::before,
+*::after {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
 }
 
+/* As cores da marca chegam pelo BrandContext; estes são os valores do Fatia$. */
 :root {
-  /* Brand palette — pizzaria */
-  --red:        #E63946;
-  --red-dark:   #c0202d;
-  --red-light:  rgba(230, 57, 70, 0.12);
-  --red-border: rgba(230, 57, 70, 0.3);
+  --tomate: #d92b20;
+  --mesa: #bf2118;
+  --massa: #e2963f;
+  --queijo: #ffc83d;
+  --prato: #fff8ec;
+  --papel: #fffdf8;
+  --papel-2: #f6ede0;
+  --tinta: #2b1418;
+  --tinta-2: #6e565a;
 
-  --orange:     #F4A261;
-  --yellow:     #FFD166;
-  --yellow-dim: rgba(255, 209, 102, 0.18);
+  /* Verde do lado "sim" do cartão de rodízio: significa pago em qualquer marca. */
+  --pago: #12693a;
 
-  --green:      #2ECC71;
-  --green-dark: #1fa355;
-  --green-light:rgba(46, 204, 113, 0.12);
-  --green-border:rgba(46, 204, 113, 0.3);
-
-  --cream:      #FFF4E6;
-  --cream-mid:  #F5E6D0;
-  --cream-dark: #E8D5B7;
-
-  --dark:       #2D2D2D;
-  --dark-mid:   #6C757D;
-  --dark-light: #9aa0a6;
-
-  /* Surfaces */
-  --bg:         #FFF4E6;
-  --surface:    #FFFFFF;
-  --surface-alt:#FFF8F0;
-  --border:     rgba(45, 45, 45, 0.10);
-  --border-mid: rgba(45, 45, 45, 0.18);
-
-  /* Typography */
-  --font:       'Fredoka', sans-serif;
-  --font-body:  'Nunito', sans-serif;
-
-  /* Layout */
-  --r:    14px;
-  --r-sm: 8px;
-  --r-lg: 20px;
-  --r-xl: 28px;
+  --display: 'Shrikhand', 'Georgia', serif;
+  --texto: 'Gabarito', system-ui, sans-serif;
+  --mola: cubic-bezier(0.2, 1.3, 0.4, 1);
+  --saida: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --margem: clamp(1rem, 4vw, 4.5rem);
 }
 
 html {
-  font-size: 16px;
   -webkit-text-size-adjust: 100%;
+  background: var(--mesa);
 }
 
 body {
-  background: var(--bg);
-  background-image:
-    radial-gradient(circle at 15% 20%, rgba(244, 162, 97, 0.15) 0%, transparent 50%),
-    radial-gradient(circle at 85% 80%, rgba(230, 57, 70, 0.08) 0%, transparent 50%);
-  color: var(--dark);
-  font-family: var(--font-body);
+  color: #fff;
+  font: 500 1rem/1.45 var(--texto);
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
-  min-height: 100vh;
-  min-height: 100dvh;
 }
 
 #root {
-  min-height: 100vh;
   min-height: 100dvh;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
 }
 
-button { font-family: var(--font); cursor: pointer; }
-input  { font-family: var(--font-body); }
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
 
-input[type="number"]::-webkit-inner-spin-button,
-input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; }
-input[type="number"] { -moz-appearance: textfield; }
+button {
+  cursor: pointer;
+  border: 0;
+  background: none;
+  touch-action: manipulation;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+a {
+  color: inherit;
+}
+
+img,
+svg {
+  display: block;
+}
+
+:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 3px;
+}
+
+::selection {
+  background: var(--queijo);
+  color: var(--tinta);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

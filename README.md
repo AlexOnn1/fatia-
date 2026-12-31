@@ -1,32 +1,20 @@
-# 🍕 Fatia$ — Rodízio de Prejuízo & Modo Competição 🏆
+# Fatia$
 
-Descubra se você saiu no lucro ou no prejuízo no rodízio de pizza — e agora dispute ao vivo com seus amigos para ver quem come mais!
+O rodízio se pagou? Conte as fatias, veja a hora em que a conta vira e dispute ao vivo com a mesa.
+
+![Fatia$](public/compartilhar.jpg)
 
 ---
 
-## 🚀 Modos de Jogo
+## Como funciona
 
-### 1. 🍕 Modo Solo (Calculadora Rápida)
-1. Informe o valor que você pagou no rodízio.
-2. Use **−** e **+** (ou digite) para contar as fatias que comeu.
-3. O app calcula em tempo real:
-   - **Por fatia** — custo médio de cada fatia para você
-   - **Consumido** — quanto essas fatias valem no mercado
-   - **Lucro / Prejuízo** — diferença entre o consumido e o pago
-   - **Barra de progresso** — quantas fatias faltam para empatar
+**O prato é o placar.** A pizza é cortada em uma fatia para cada uma que falta até o rodízio se pagar. A cada fatia comida, aparece mais do recado pintado no fundo do prato. No empate, a toalha vira de vermelha para verde, como o cartão de "sim" e "não" do rodízio. O que passar disso vira marca de lucro na borda.
 
-### 2. 🏆 Modo Galera (Salas Online & Competição ao Vivo)
-1. **Crie uma Sala** da sua mesa (ex: "Rodízio da Sexta", R$ 69,90) e escolha seu avatar.
-2. **Convide seus amigos** compartilhando o código de 5 caracteres ou o link direto (`?sala=CODIGO`).
-3. Conforme cada um come, aperta **+** no próprio celular.
-4. **Placar da Mesa ao Vivo**:
-   - Ranking atualizado em tempo real com medalhas (🥇, 🥈, 🥉).
-   - Feed de atividades e marcos (ex: *"Alex bateu 10 fatias! O gerente tá suando frio!"*).
-   - Estatísticas coletivas: fatias totais da mesa, média por pessoa e rombo coletivo na pizzaria.
-5. **Finalizar Rodízio & Pódio**:
-   - Pódio com chuva de confetes 🎉
-   - Premiações cômicas: *Rei do Rodízio*, *Mão de Vaca de Ouro*, *Patrocinador da Pizzaria* e *Barriga de Concreto*.
-   - Botão para **Compartilhar Resumo no WhatsApp**.
+**Só eu.** Informe o que pagou e conte. A comanda mostra o consumido a preço de cardápio, o custo por fatia e o saldo. O preço da fatia avulsa é editável, e a conta fica guardada por 12 horas no aparelho.
+
+**Com a mesa.** Alguém abre a mesa e passa o código, o link ou o QR Code. Cada pessoa conta no próprio celular e o placar é ao vivo. No fim, o pódio revela 3º, 2º e 1º e gera duas imagens para o WhatsApp.
+
+**Sair e voltar.** O lugar de cada pessoa fica guardado na mesa. No mesmo aparelho, o código oferece "Voltar como…". Em outro aparelho, a mesa lista os lugares vagos para a pessoa tocar no próprio nome. Lugares de quem está com a mesa aberta não aparecem.
 
 ---
 
@@ -67,7 +55,8 @@ O app conta com suporte nativo ao **Firebase Realtime Database** para sincroniza
 - **Vite 5**
 - **Firebase Realtime Database**
 - **Canvas-Confetti**
-- **CSS Modules** — mobile-first, dark/pizzaria theme
+- **CSS Modules**, com fontes próprias (Shrikhand e Gabarito, licença OFL)
+- **Vitest** e **ESLint**
 - **Zero frameworks pesados de UI**
 
 ---
@@ -77,6 +66,8 @@ O app conta com suporte nativo ao **Firebase Realtime Database** para sincroniza
 ```bash
 npm install
 npm run dev
+npm test
+npm run lint
 ```
 
 ## 📦 Build para Produção

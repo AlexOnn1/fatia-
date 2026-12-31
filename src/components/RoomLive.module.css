@@ -1,0 +1,305 @@
+.room {
+  display: grid;
+  gap: 1.1rem;
+  max-width: 34rem;
+  margin: 0 auto;
+}
+.room > * {
+  min-width: 0;
+}
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+}
+.name {
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.invite {
+  display: flex;
+  gap: 0.4rem;
+}
+.code,
+.icon {
+  min-height: 48px;
+  border-radius: 12px;
+  background: var(--papel);
+  color: var(--tinta);
+}
+.code {
+  padding: 0 0.9rem;
+  font: 1.5rem/1 var(--display);
+  letter-spacing: 0.08em;
+}
+.icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  font-size: 1.15rem;
+}
+.code:focus-visible,
+.icon:focus-visible {
+  outline-color: #fff;
+}
+.mine {
+  display: grid;
+  gap: 0.75rem;
+}
+.status {
+  display: grid;
+  gap: 0.35rem;
+}
+.plate {
+  width: min(88%, 42dvh);
+  margin: 0 auto;
+}
+.counter {
+  display: contents;
+}
+.boardHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.5rem;
+}
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--tinta-2);
+  white-space: nowrap;
+}
+.legend span {
+  height: 1.1em;
+  border-left: 3px dotted var(--tinta);
+}
+.list {
+  position: relative;
+  list-style: none;
+}
+.row {
+  display: grid;
+  grid-template: 'rank avatar who count' auto 'rank avatar track money' auto / 1.3rem 52px 1fr auto;
+  align-items: center;
+  gap: 0 0.6rem;
+  padding: 0.35rem 0;
+  background: var(--papel);
+}
+.rank {
+  grid-area: rank;
+  font: 1.4rem/1 var(--display);
+  text-align: center;
+}
+.avatar {
+  grid-area: avatar;
+  width: 52px;
+  height: 52px;
+}
+.who {
+  grid-area: who;
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.who b {
+  margin-left: 0.4rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 6px;
+  background: var(--queijo);
+  font-size: 0.85rem;
+}
+.count {
+  grid-area: count;
+  font: 1.7rem/1 var(--display);
+  text-align: right;
+}
+.track {
+  grid-area: track;
+  container-type: inline-size;
+  position: relative;
+  height: 20px;
+  border-radius: 4px;
+  background: var(--papel-2);
+  overflow: hidden;
+}
+.bar {
+  position: absolute;
+  inset: 0;
+  background: var(--tomate);
+  transform-origin: left;
+  transition: transform 0.45s var(--saida);
+}
+.barPaid {
+  background: var(--pago);
+}
+/* Um corte por unidade e a linha pontilhada onde o rodízio se paga. */
+.track::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0 calc(var(--unit) - 2px),
+    var(--papel) calc(var(--unit) - 2px) var(--unit)
+  );
+}
+.track::after {
+  content: '';
+  position: absolute;
+  left: var(--goal);
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  border-left: 3px dotted var(--tinta);
+  transform: translateX(-2px);
+}
+.money {
+  grid-area: money;
+  min-width: 5.2rem;
+  font-weight: 700;
+  font-size: 0.95rem;
+  text-align: right;
+}
+.sum {
+  margin-top: 0.7rem;
+  padding-top: 0.8rem;
+  border-top: 2px dotted rgb(43 20 24 / 0.3);
+}
+.side {
+  display: grid;
+  gap: 1rem;
+}
+.news {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: 18px 18px 18px 4px;
+  background: var(--queijo);
+  color: var(--tinta);
+  animation: speak 0.4s var(--mola);
+  transform-origin: left bottom;
+}
+@keyframes speak {
+  from {
+    transform: scale(0.8);
+    opacity: 0;
+  }
+}
+.newsAvatar {
+  flex: none;
+  width: 48px;
+  height: 48px;
+}
+.news small {
+  white-space: nowrap;
+}
+.actions {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  text-align: center;
+}
+.actions > button:first-child:not(:last-child) {
+  width: 100%;
+}
+.notice {
+  position: fixed;
+  inset: auto 0 6.5rem;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.notice span {
+  padding: 0.7rem 1.1rem;
+  border-radius: 12px;
+  background: var(--papel);
+  color: var(--tinta);
+  font-weight: 700;
+}
+
+@media (min-width: 960px) {
+  .room {
+    grid-template:
+      'head head' auto
+      'mine board' auto
+      'mine side' 1fr
+      'counter side' auto
+      / minmax(0, 1fr) minmax(26rem, 1fr);
+    align-items: start;
+    gap: 1.1rem clamp(2rem, 5vw, 6rem);
+    max-width: 96rem;
+  }
+  .head {
+    grid-area: head;
+  }
+  .name {
+    font-size: 2rem;
+  }
+  .mine {
+    grid-area: mine;
+  }
+  .status h1,
+  .status p:first-child {
+    font-size: clamp(3.25rem, 4.8vw, 5.5rem);
+  }
+  .plate {
+    width: min(100%, max(20rem, calc(100dvh - 34rem)));
+  }
+  .counter {
+    display: grid;
+    grid-area: counter;
+  }
+  .board {
+    grid-area: board;
+    padding: 1.6rem 1.6rem 2.2rem;
+  }
+  .side {
+    grid-area: side;
+  }
+  .row {
+    padding: 0.55rem 0;
+    grid-template-columns: 1.6rem 64px 1fr auto;
+  }
+  .avatar {
+    width: 64px;
+    height: 64px;
+  }
+  .track {
+    height: 26px;
+  }
+  .who {
+    font-size: 1.15rem;
+  }
+  .count {
+    font-size: 2.1rem;
+  }
+}
+.who small {
+  margin-left: 0.4rem;
+  color: var(--tinta-2);
+  font-weight: 500;
+}
+@media (max-width: 360px) {
+  .row {
+    grid-template-columns: 1.1rem 40px 1fr auto;
+    column-gap: 0.4rem;
+  }
+  .avatar {
+    width: 40px;
+    height: 40px;
+  }
+  .who b {
+    margin-left: 0.2rem;
+    padding: 0 0.25rem;
+  }
+}

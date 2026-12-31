@@ -1,0 +1,94 @@
+.offstage {
+  position: fixed;
+  left: -9999px;
+  top: 0;
+  pointer-events: none;
+}
+.card {
+  width: 540px;
+  min-height: 675px;
+  display: flex;
+  flex-direction: column;
+  padding: 28px 32px;
+  font: 500 17px/1.4 var(--texto);
+}
+.card h2 {
+  font: 400 40px/1.05 var(--display);
+  overflow-wrap: anywhere;
+}
+.podium {
+  background: var(--queijo);
+  color: var(--tinta);
+  gap: 12px;
+  justify-content: space-between;
+}
+.verdict {
+  font-size: 21px;
+  font-weight: 600;
+}
+.awards {
+  list-style: none;
+  display: grid;
+  gap: 3px;
+}
+.signature {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.signature b {
+  margin-right: auto;
+  font: 400 27px/1 var(--display);
+}
+.full {
+  gap: 22px;
+  justify-content: space-between;
+  background-color: var(--mesa);
+  background-image:
+    repeating-linear-gradient(90deg, rgb(30 0 0 / 0.13) 0 27px, transparent 27px 54px),
+    repeating-linear-gradient(rgb(30 0 0 / 0.13) 0 27px, transparent 27px 54px);
+  color: #fff;
+}
+.sheet {
+  flex: 1;
+  padding: 26px 24px;
+  background: var(--papel);
+  color: var(--tinta);
+}
+.sheet ol {
+  margin-top: 12px;
+  list-style: none;
+}
+.sheet li {
+  display: grid;
+  grid-template-columns: 30px 54px 1fr auto 112px;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  border-top: 2px dotted rgb(43 20 24 / 0.3);
+}
+.rank,
+.count {
+  font: 26px/1 var(--display);
+}
+.avatar {
+  width: 54px;
+  height: 54px;
+}
+.name {
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.good,
+.bad {
+  font-weight: 700;
+  text-align: right;
+}
+.good {
+  color: var(--pago);
+}
+.bad {
+  color: var(--mesa);
+}

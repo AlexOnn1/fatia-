@@ -1,4 +1,4 @@
-import type { AppState, Calculation } from './types'
+import type { AppState, Calculation, TenantConfig } from './types'
 
 /**
  * Preço médio de uma fatia de pizza avulsa no Brasil — 2026.
@@ -13,6 +13,11 @@ export function formatBRL(value: number): string {
     currency: 'BRL',
     minimumFractionDigits: 2,
   })
+}
+
+/** Para a fonte de título, em que o espaço comum depois de "R$" abre um buraco. */
+export function headlineBRL(value: number): string {
+  return formatBRL(value).replace('\u00a0', '\u2009')
 }
 
 export function calcular(
@@ -58,4 +63,24 @@ export function calcular(
   }
 
   return { porFatia, valorConsumido, lucro, fatiasParaEmpatar, status }
+}
+
+/** Lê "69,90", "69.90", "R$ 1.234,50" ou "120". Devolve 0 quando não há valor. */
+export function parseBRL(text: string): number {
+  const clean = text.replace(/[^\d.,]/g, '')
+  const decimal = clean.match(/[.,](\d{1,2})$/)
+  const whole = (decimal ? clean.slice(0, decimal.index) : clean).replace(/\D/g, '')
+  const value = Number(`${whole || '0'}.${decimal?.[1] ?? '0'}`)
+  return Number.isFinite(value) ? Math.min(value, 9999.99) : 0
+}
+
+export function formatDecimal(value: number): string {
+  return value.toFixed(2).replace('.', ',')
+}
+
+/** Estabelecimento com artigo: "a pizzaria", "o restaurante". */
+export function establishmentLabel(brand?: TenantConfig): string {
+  const type = brand?.establishmentType
+  if (type === 'pizzaria' || type === 'churrascaria' || type === 'hamburgueria') return `a ${type}`
+  return 'o restaurante'
 }

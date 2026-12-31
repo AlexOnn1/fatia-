@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState, useMemo } from 'react'
 import type { TenantConfig } from '../types'
 import { getActiveTenant, TENANT_REGISTRY } from '../config/tenantConfig'
+import { establishmentLabel } from '../utils'
 
 export type FinancialStatus = 'neutral' | 'neutro' | 'prejuizo' | 'empate' | 'lucro'
 
@@ -8,6 +9,8 @@ interface BrandContextType {
   brand: TenantConfig
   formatUnits: (count: number) => string
   formatConsumed: (count: number) => string
+  /** "a pizzaria", "o restaurante"... */
+  estab: string
   setTenantId: (id: string) => void
   userFinancialStatus: FinancialStatus
   setUserFinancialStatus: (status: FinancialStatus) => void
@@ -36,24 +39,19 @@ export function BrandProvider({ children }: { children: React.ReactNode }) {
     const root = document.documentElement
     const theme = brand.theme
 
-    root.style.setProperty('--red', theme.primary)
-    root.style.setProperty('--red-dark', theme.primaryDark)
-    root.style.setProperty('--red-light', `${theme.primary}1f`)
-    root.style.setProperty('--red-border', `${theme.primary}4d`)
-
-    root.style.setProperty('--orange', theme.secondary)
-    root.style.setProperty('--yellow', theme.accent)
-    root.style.setProperty('--yellow-dim', `${theme.accent}2e`)
-
-    root.style.setProperty('--bg', theme.bg)
-    root.style.setProperty('--surface', theme.surface)
-    root.style.setProperty('--surface-alt', theme.surfaceAlt)
-
-    root.style.setProperty('--dark', theme.dark)
-    root.style.setProperty('--dark-mid', theme.darkMid)
+    root.style.setProperty('--tomate', theme.primary)
+    root.style.setProperty('--mesa', theme.primaryDark)
+    root.style.setProperty('--massa', theme.secondary)
+    root.style.setProperty('--queijo', theme.accent)
+    root.style.setProperty('--prato', theme.bg)
+    root.style.setProperty('--papel', theme.surface)
+    root.style.setProperty('--papel-2', theme.surfaceAlt)
+    root.style.setProperty('--tinta', theme.dark)
+    root.style.setProperty('--tinta-2', theme.darkMid)
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme.primaryDark)
 
     // Atualizar título da página
-    document.title = `${brand.appName} — ${brand.tagline}`
+    document.title = `${brand.appName}: ${brand.tagline.replace(/★/g, '').trim()}`
   }, [brand])
 
   const formatUnits = useMemo(() => {
@@ -77,6 +75,7 @@ export function BrandProvider({ children }: { children: React.ReactNode }) {
       brand,
       formatUnits,
       formatConsumed,
+      estab: establishmentLabel(brand),
       setTenantId,
       userFinancialStatus,
       setUserFinancialStatus,
@@ -91,6 +90,7 @@ export function BrandProvider({ children }: { children: React.ReactNode }) {
   return <BrandContext.Provider value={value}>{children}</BrandContext.Provider>
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useBrand(): BrandContextType {
   const context = useContext(BrandContext)
   if (!context) {
