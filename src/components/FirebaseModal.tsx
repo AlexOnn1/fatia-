@@ -6,6 +6,7 @@ import {
   clearCustomFirebaseConfig,
   type FirebaseConfigData,
 } from '../services/firebase'
+import databaseRules from '../../database.rules.json?raw'
 import { Modal } from './Modal'
 import ui from './ui.module.css'
 import s from './FirebaseModal.module.css'
@@ -71,8 +72,7 @@ export function FirebaseModal({ onClose }: FirebaseModalProps) {
   }
 
   const copyRules = () => {
-    const rules = `{\n  "rules": {\n    "rooms": {\n      ".read": true,\n      ".write": true\n    }\n  }\n}`
-    navigator.clipboard?.writeText(rules)
+    navigator.clipboard?.writeText(databaseRules)
     setCopiedRules(true)
     setTimeout(() => setCopiedRules(false), 2000)
   }
@@ -98,7 +98,7 @@ export function FirebaseModal({ onClose }: FirebaseModalProps) {
           </li>
           <li>Em Build, abra Realtime Database e crie o banco.</li>
           <li>
-            Na aba Regras, libere as salas.{' '}
+            Na aba Regras, cole as regras das salas.{' '}
             <button type="button" className={s.inline} onClick={copyRules}>
               {copiedRules ? 'Regras copiadas' : 'Copiar regras'}
             </button>
