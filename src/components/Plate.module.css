@@ -33,7 +33,7 @@
   stroke-width: 2.5;
 }
 .seal text {
-  font: 29px var(--display);
+  font: 25px var(--display);
   fill: var(--tinta);
   text-anchor: middle;
 }

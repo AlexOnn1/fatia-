@@ -188,7 +188,7 @@ export function Plate({ goal, eaten, onEat, children, className = '' }: PlatePro
             <circle r="60" />
             <circle r="53" />
             <text y="-3">Tá</text>
-            <text y="24">pago!</text>
+            <text y="21">pago!</text>
           </g>
         </g>
       )}
